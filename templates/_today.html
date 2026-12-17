@@ -1,0 +1,46 @@
+{% from "_todo_row.html" import todo_row %}
+    <div class="today">
+      {% set top = agenda_todos|selectattr('starred')|list %}
+      {% set rest = agenda_todos|rejectattr('starred')|list %}
+      <h2 class="section-title">Top 3 for today</h2>
+      <ul id="dash-top" class="tlist-dash">
+        {% for t in top %}{{ todo_row(t) }}{% endfor %}
+      </ul>
+      <p class="hint-top" id="top-hint" {% if top %}hidden{% endif %}>Star up to 3 to-dos (☆) to focus your day.</p>
+      {% if events_today %}
+      <ul>
+        {% for ev in events_today %}<li><span class="m">{{ ev.time or 'all day' }}</span><span style="flex:1">{{ ev.title }}</span></li>{% endfor %}
+      </ul>
+      {% endif %}
+      <h2 class="section-title todo-head" onclick="dashToggleRest()" data-has-top="{{ 1 if top else 0 }}">To-do <span id="rest-count">{{ rest|length }}</span> <span id="rest-caret">▾</span><a class="draft-btn" href="/log?type=update&amp;draft=1" onclick="event.stopPropagation(); event.preventDefault(); Nav.go(this.href)" title="Draft this week's update from your work to-dos">✦ Draft update</a></h2>
+      <div id="rest-wrap">
+        <input class="tadd" id="dash-tadd" placeholder="+ Add to-do  (p: for personal)" onkeydown="dashAdd(event, this)">
+        <ul id="dash-todos" class="tlist-dash">
+          {% for t in rest %}{{ todo_row(t) }}{% endfor %}
+        </ul>
+      </div>
+      {% if later_todos %}
+      <h2 class="section-title later-head" onclick="var w=document.getElementById('later-wrap');w.hidden=!w.hidden;localStorage.setItem('dashLaterHidden', w.hidden?'1':'0')">Upcoming <span class="cnt">{{ later_todos|length }}</span></h2>
+      <div id="later-wrap">
+        <ul id="dash-later" class="tlist-dash">
+          {% for t in later_todos %}{{ todo_row(t, True) }}{% endfor %}
+        </ul>
+      </div>
+      <script>if (localStorage.getItem('dashLaterHidden') === '1') document.getElementById('later-wrap').hidden = true;</script>
+      {% endif %}
+      {% if plan_now %}
+      <ul>
+        {% for p in plan_now %}
+        <li><span class="plan-dot" style="background:var(--{{ p.color }})"></span><a href="/calendar?view=plan">{{ p.title }}</a><span class="m">→ {{ p.end_date[5:] }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if upcoming %}
+      <ul>
+        {% for u in upcoming %}<li><span class="m" style="color:var(--red)">DUE {{ u.deadline[5:] }}</span><a href="/entries?selected={{ u.id }}">{{ u.title }}</a></li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if not (events_today or plan_now or upcoming) and false %}
+      <p class="empty">Nothing scheduled. <a href="/calendar" style="color:var(--black)">Plan the day →</a></p>
+      {% endif %}
+    </div>

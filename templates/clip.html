@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{ 'Already logged' if duplicate else ('Clip failed' if error else 'Logged') }} — Research Log</title>
+<style>
+  @font-face { font-family: 'Share Tech Mono'; src: url('/static/fonts/sharetechmono-400.woff2') format('woff2'); }
+  .k, a.b, .c { font-family: 'Share Tech Mono', monospace; letter-spacing: .02em !important; }
+  a.b { box-shadow: 3px 3px 0 rgba(0,0,0,.6); border-width: 3px !important; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', monospace; padding: 22px; color: #f2b84b; background: #0f0e12; font-size: 14px; line-height: 1.45; }
+  .k { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #b08a4c; border-bottom: 2px solid #f2b84b; padding-bottom: 6px; margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .k.ok { color: #45d6b8; }
+  h1 { font-size: 16px; margin-bottom: 4px; }
+  .m { color: #b08a4c; font-size: 12px; margin-bottom: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .row { display: flex; gap: 8px; }
+  a.b { flex: 1; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; padding: 8px 0; border: 2px solid #f2b84b; color: #f2b84b; }
+  a.b.p { background: #f2b84b; color: #0f0e12; }
+  .c { font-size: 12px; color: #7d7166; margin-top: 10px; }
+</style>
+</head>
+<body>
+{% if error %}
+  <div class="k">Research Log</div>
+  <h1>{{ error }}</h1>
+{% else %}
+  <div class="k {{ '' if duplicate else 'ok' }}"><span>{{ 'Already in your log' if duplicate else '✓ Logged as to-read' }}</span><span>Research Log</span></div>
+  <h1>{{ entry.title }}</h1>
+  <p class="m">{% if entry.authors %}{{ entry.authors }}{% endif %}{% if entry.year %} · {{ entry.year }}{% endif %}{% if entry.venue %} · {{ entry.venue }}{% endif %}</p>
+  <div class="row">
+    <a class="b p" href="/entries?selected={{ entry.id }}" target="_blank">Open</a>
+    <a class="b" href="/entry/{{ entry.id }}/edit" target="_blank">Edit / add notes</a>
+  </div>
+  <p class="c" id="c">Closing in 4s · hover to keep open</p>
+  <script>
+    var n = 4, keep = false, c = document.getElementById('c');
+    document.body.addEventListener('mouseenter', function(){ keep = true; c.textContent = ''; });
+    var t = setInterval(function(){ if (keep) return clearInterval(t); if (--n <= 0) { clearInterval(t); window.close(); } else c.textContent = 'Closing in ' + n + 's · hover to keep open'; }, 1000);
+  </script>
+{% endif %}
+</body>
+</html>

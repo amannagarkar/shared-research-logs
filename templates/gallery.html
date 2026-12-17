@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Gallery{% endblock %}
+
+{% block outer %}
+<style>
+  .gal-wrap { max-width: 1400px; margin: 0 auto; }
+  .gal-top { display: flex; align-items: baseline; gap: 14px; border-bottom: 2px solid var(--black); padding-bottom: 10px; margin-bottom: 16px; }
+  .gal-top h1 { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; flex: 1; }
+  .gal-top .n { font-size: 12px; color: var(--dimtext); }
+  .gal-top button { font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: none; color: var(--black); border: 1px solid var(--grey); padding: 4px 10px; cursor: pointer; }
+  .gal-top button:hover { border-color: var(--black); }
+  .gal-src { border: 1px solid var(--grey); padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
+  .gal-src[hidden] { display: none; }
+  .gal-src p { color: var(--dimtext); margin-bottom: 8px; }
+  .gal-src textarea { width: 100%; min-height: 54px; background: var(--white); color: var(--black); border: 1px solid var(--black); font: inherit; font-size: 12px; padding: 6px 8px; outline: none; }
+  .grid { columns: 5 220px; column-gap: 10px; }
+  .tile { break-inside: avoid; margin-bottom: 10px; position: relative; display: block; cursor: zoom-in; background: var(--soft); }
+  .tile img { width: 100%; display: block; min-height: 60px; }
+  .tile .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; font-size: 12px; color: #fff;
+               background: linear-gradient(transparent, rgba(0,0,0,.75)); opacity: 0; transition: opacity .1s; display: flex; gap: 6px; }
+  .tile:hover .cap { opacity: 1; }
+  .tile .cap span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .cap a { color: #fff; text-decoration: underline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+  .empty { color: var(--dimtext); font-size: 14px; padding: 40px 0; text-align: center; }
+</style>
+
+<div class="gal-wrap">
+  <div class="gal-top">
+    <h1>Gallery</h1>
+    <span class="n">{{ total }} image{{ '' if total == 1 else 's' }}</span>
+    <button type="button" onclick="var s=document.getElementById('gal-src');s.hidden=!s.hidden">Folders</button>
+  </div>
+
+  <div class="gal-src" id="gal-src" {% if items or folders %}hidden{% endif %}>
+    <p>Always shows images saved in the research log (<code>static/uploads</code>). Add more local folders below, one per line (e.g. <code>~/Pictures/Research</code>). Subfolders up to 2 levels deep are included.</p>
+    <form method="POST" action="/gallery/folders">
+      <textarea name="folders" placeholder="~/Pictures/Research">{{ folders }}</textarea>
+      <button class="btn" style="font-size:12px;padding:5px 12px;margin-top:6px" type="submit">Save</button>
+    </form>
+  </div>
+
+  {% if items %}
+  <div class="grid">
+    {% for it in items %}
+    {% set web = it.name.lower().rsplit('.', 1)[-1] in ('png', 'jpg', 'jpeg', 'gif', 'webp', 'svg') %}
+    <div class="tile" onclick="openLightbox('{{ '/gallery/img/' if web else '/gallery/thumb/' }}{{ it.root }}/{{ it.rel|urlencode }}{{ '' if web else '?s=2000' }}')">
+      <img loading="lazy" decoding="async" src="/gallery/thumb/{{ it.root }}/{{ it.rel|urlencode }}" alt="{{ it.name }}">
+      <div class="cap">
+        <span title="{{ it.rel }}">{{ it.name }}</span>
+        {% if it.entry_id %}<a href="/entries?selected={{ it.entry_id }}" onclick="event.stopPropagation()" title="{{ it.entry_title }}">{{ it.entry_title }}</a>{% elif it.root %}<span style="flex:0">{{ it.folder }}</span>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No images yet. Attach images when logging an entry, or add a folder above.</p>
+  {% endif %}
+</div>
+{% endblock %}

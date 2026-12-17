@@ -1,0 +1,308 @@
+{# Inline edit form rendered into the right pane. No base template. #}
+{% set t = edit.type %}
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px">
+  <div style="display:flex;align-items:center;gap:8px">
+    <span class="badge {{ t }}">{{ t }}</span>
+    <span style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dimtext)">Editing</span>
+  </div>
+  <button onclick="window.loadEntry && window.loadEntry({{ edit.id }})"
+    class="btn btn-ghost" style="font-size:12px;padding:4px 12px">Cancel</button>
+</div>
+
+<form onsubmit="window.submitEdit(event, this, {{ edit.id }})">
+
+  <!-- Common fields -->
+  <div class="field">
+    <label for="ep-title">Title</label>
+    <input type="text" id="ep-title" name="title" required value="{{ edit.title }}">
+  </div>
+  <div class="field">
+    <label for="ep-tags">Tags</label>
+    <input type="text" id="ep-tags" name="tags" value="{{ edit.tags }}" placeholder="comma-separated">
+  </div>
+  <div class="field">
+    <label for="ep-deadline">Due Date</label>
+    <input type="date" id="ep-deadline" name="deadline" value="{{ edit.deadline or '' }}">
+  </div>
+
+  <!-- Paper fields -->
+  {% if t == 'paper' %}
+  <p style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);margin-bottom:10px;margin-top:4px">● Paper Details</p>
+  <div class="grid2">
+    <div class="field">
+      <label>Authors</label>
+      <input type="text" name="authors" value="{{ edit.authors }}">
+    </div>
+    <div class="field">
+      <label>Venue</label>
+      <input type="text" name="venue" value="{{ edit.venue }}">
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="field">
+      <label>Year</label>
+      <input type="number" name="year" value="{{ edit.year or '' }}" min="1900" max="2100">
+    </div>
+    <div class="field">
+      <label>Rating (1–5)</label>
+      <input type="number" name="rating" value="{{ edit.rating or '' }}" min="1" max="5">
+    </div>
+    <div class="field">
+      <label>Status</label>
+      <select name="status">
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if edit.status == s }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="field">
+    <label>URL / DOI</label>
+    <input type="url" name="url" value="{{ edit.url }}">
+  </div>
+  <div class="field">
+    <label>Abstract</label>
+    <textarea name="abstract" style="min-height:70px">{{ edit.abstract }}</textarea>
+  </div>
+  <div class="field">
+    <label>Key Contributions</label>
+    <textarea name="key_contributions">{{ edit.key_contributions }}</textarea>
+  </div>
+  <div class="field">
+    <label>Limitations</label>
+    <textarea name="limitations">{{ edit.limitations }}</textarea>
+  </div>
+  <!-- Hidden non-paper fields -->
+  <input type="hidden" name="related_papers" value="{{ edit.related_papers }}">
+  <input type="hidden" name="meeting_date" value="{{ edit.meeting_date }}">
+  <input type="hidden" name="attendees" value="{{ edit.attendees }}">
+  <input type="hidden" name="agenda" value="{{ edit.agenda }}">
+  <input type="hidden" name="action_items" value="{{ edit.action_items }}">
+  <input type="hidden" name="book_genre" value="{{ edit.book_genre or '' }}">
+  <input type="hidden" name="book_chapters" value="{{ edit.book_chapters or '' }}">
+  <input type="hidden" name="book_quotes" value="{{ edit.book_quotes or '' }}">
+  <input type="hidden" name="book_research_connection" value="{{ edit.book_research_connection or '' }}">
+
+  {% elif t == 'idea' %}
+  <p style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--green);margin-bottom:10px;margin-top:4px">● Idea Details</p>
+  <div class="field">
+    <label>Related Papers</label>
+    <input type="text" name="related_papers" value="{{ edit.related_papers }}">
+  </div>
+  <!-- Hidden non-idea fields -->
+  <input type="hidden" name="authors" value="{{ edit.authors }}">
+  <input type="hidden" name="venue" value="{{ edit.venue }}">
+  <input type="hidden" name="year" value="{{ edit.year or '' }}">
+  <input type="hidden" name="rating" value="{{ edit.rating or '' }}">
+  <input type="hidden" name="status" value="{{ edit.status }}">
+  <input type="hidden" name="url" value="{{ edit.url }}">
+  <input type="hidden" name="abstract" value="{{ edit.abstract }}">
+  <input type="hidden" name="key_contributions" value="{{ edit.key_contributions }}">
+  <input type="hidden" name="limitations" value="{{ edit.limitations }}">
+  <input type="hidden" name="meeting_date" value="{{ edit.meeting_date }}">
+  <input type="hidden" name="attendees" value="{{ edit.attendees }}">
+  <input type="hidden" name="agenda" value="{{ edit.agenda }}">
+  <input type="hidden" name="action_items" value="{{ edit.action_items }}">
+  <input type="hidden" name="book_genre" value="{{ edit.book_genre or '' }}">
+  <input type="hidden" name="book_chapters" value="{{ edit.book_chapters or '' }}">
+  <input type="hidden" name="book_quotes" value="{{ edit.book_quotes or '' }}">
+  <input type="hidden" name="book_research_connection" value="{{ edit.book_research_connection or '' }}">
+
+  {% elif t == 'meeting' %}
+  <p style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--orange);margin-bottom:10px;margin-top:4px">● Meeting Details</p>
+  <div class="grid2">
+    <div class="field">
+      <label>Date</label>
+      <input type="date" name="meeting_date" value="{{ edit.meeting_date }}">
+    </div>
+    <div class="field">
+      <label>Attendees</label>
+      <input type="text" name="attendees" value="{{ edit.attendees }}">
+    </div>
+  </div>
+  <div class="field">
+    <label>Agenda / Discussion</label>
+    <textarea name="agenda" style="min-height:90px">{{ edit.agenda }}</textarea>
+  </div>
+  <div class="field">
+    <label>Action Items</label>
+    <textarea name="action_items">{{ edit.action_items }}</textarea>
+  </div>
+  <!-- Hidden non-meeting fields -->
+  <input type="hidden" name="authors" value="{{ edit.authors }}">
+  <input type="hidden" name="venue" value="{{ edit.venue }}">
+  <input type="hidden" name="year" value="{{ edit.year or '' }}">
+  <input type="hidden" name="rating" value="{{ edit.rating or '' }}">
+  <input type="hidden" name="status" value="{{ edit.status }}">
+  <input type="hidden" name="url" value="{{ edit.url }}">
+  <input type="hidden" name="abstract" value="{{ edit.abstract }}">
+  <input type="hidden" name="key_contributions" value="{{ edit.key_contributions }}">
+  <input type="hidden" name="limitations" value="{{ edit.limitations }}">
+  <input type="hidden" name="related_papers" value="{{ edit.related_papers }}">
+  <input type="hidden" name="book_genre" value="{{ edit.book_genre or '' }}">
+  <input type="hidden" name="book_chapters" value="{{ edit.book_chapters or '' }}">
+  <input type="hidden" name="book_quotes" value="{{ edit.book_quotes or '' }}">
+  <input type="hidden" name="book_research_connection" value="{{ edit.book_research_connection or '' }}">
+
+  {% elif t == 'book' %}
+  <p style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--purple);margin-bottom:10px;margin-top:4px">● Book Details</p>
+  <div class="grid2">
+    <div class="field">
+      <label>Author(s)</label>
+      <input type="text" name="authors" value="{{ edit.authors }}">
+    </div>
+    <div class="field">
+      <label>Genre / Category</label>
+      <input type="text" name="book_genre" value="{{ edit.book_genre or '' }}">
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="field">
+      <label>Chapters Progress</label>
+      <input type="text" name="book_chapters" value="{{ edit.book_chapters or '' }}" placeholder="e.g. Ch. 4 of 12">
+    </div>
+    <div class="field">
+      <label>Reading Status</label>
+      <select name="status">
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if edit.status == s }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="field">
+    <label>Key Arguments / Summary</label>
+    <textarea name="abstract" style="min-height:70px">{{ edit.abstract }}</textarea>
+  </div>
+  <div class="field">
+    <label>Notable Quotes</label>
+    <textarea name="book_quotes">{{ edit.book_quotes or '' }}</textarea>
+  </div>
+  <div class="field">
+    <label>Research Connection</label>
+    <textarea name="book_research_connection">{{ edit.book_research_connection or '' }}</textarea>
+  </div>
+  <!-- Hidden non-book fields -->
+  <input type="hidden" name="venue" value="{{ edit.venue }}">
+  <input type="hidden" name="year" value="{{ edit.year or '' }}">
+  <input type="hidden" name="rating" value="{{ edit.rating or '' }}">
+  <input type="hidden" name="url" value="{{ edit.url }}">
+  <input type="hidden" name="key_contributions" value="{{ edit.key_contributions }}">
+  <input type="hidden" name="limitations" value="{{ edit.limitations }}">
+  <input type="hidden" name="related_papers" value="{{ edit.related_papers }}">
+  <input type="hidden" name="meeting_date" value="{{ edit.meeting_date }}">
+  <input type="hidden" name="attendees" value="{{ edit.attendees }}">
+  <input type="hidden" name="agenda" value="{{ edit.agenda }}">
+  <input type="hidden" name="action_items" value="{{ edit.action_items }}">
+
+  {% else %}
+  <!-- note type: hidden all type-specific fields -->
+  <input type="hidden" name="authors" value="{{ edit.authors }}">
+  <input type="hidden" name="venue" value="{{ edit.venue }}">
+  <input type="hidden" name="year" value="{{ edit.year or '' }}">
+  <input type="hidden" name="rating" value="{{ edit.rating or '' }}">
+  <input type="hidden" name="status" value="{{ edit.status }}">
+  <input type="hidden" name="url" value="{{ edit.url }}">
+  <input type="hidden" name="abstract" value="{{ edit.abstract }}">
+  <input type="hidden" name="key_contributions" value="{{ edit.key_contributions }}">
+  <input type="hidden" name="limitations" value="{{ edit.limitations }}">
+  <input type="hidden" name="related_papers" value="{{ edit.related_papers }}">
+  <input type="hidden" name="meeting_date" value="{{ edit.meeting_date }}">
+  <input type="hidden" name="attendees" value="{{ edit.attendees }}">
+  <input type="hidden" name="agenda" value="{{ edit.agenda }}">
+  <input type="hidden" name="action_items" value="{{ edit.action_items }}">
+  <input type="hidden" name="book_genre" value="{{ edit.book_genre or '' }}">
+  <input type="hidden" name="book_chapters" value="{{ edit.book_chapters or '' }}">
+  <input type="hidden" name="book_quotes" value="{{ edit.book_quotes or '' }}">
+  <input type="hidden" name="book_research_connection" value="{{ edit.book_research_connection or '' }}">
+  {% endif %}
+
+  <!-- Notes (all types) -->
+  <p style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dimtext);margin-bottom:10px;margin-top:4px">
+    {% if t == 'paper' %}● Your Notes{% elif t == 'idea' %}● Description{% elif t == 'note' %}● Content{% elif t == 'book' %}● Reading Notes{% else %}● Notes{% endif %}
+  </p>
+  <div class="field">
+    <textarea name="notes" style="min-height:180px">{{ edit.notes }}</textarea>
+    <span class="hint">Markdown supported.</span>
+  </div>
+
+  <div style="display:flex;gap:10px;margin-top:4px">
+    <button type="submit" class="btn" style="flex:1">Save</button>
+    <button type="button" onclick="window.loadEntry && window.loadEntry({{ edit.id }})"
+      class="btn btn-ghost">Cancel</button>
+  </div>
+
+</form>
+
+<!-- Image upload section -->
+<div style="margin-top:20px;border-top:2px solid var(--black);padding-top:16px">
+  <p style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dimtext);margin-bottom:10px">Image Attachments</p>
+
+  <!-- Existing images -->
+  <div id="ep-images-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+    {% if images %}
+      {% for img in images %}
+      <div id="ep-img-{{ img.id }}" style="position:relative;display:inline-block">
+        <img src="{{ img.url }}" style="max-height:80px;max-width:100px;border:1px solid var(--grey);cursor:pointer"
+             onclick="openLightbox('{{ img.url }}')">
+        <button onclick="deleteImage({{ edit.id }}, {{ img.id }})"
+          style="position:absolute;top:-6px;right:-6px;background:var(--red);color:var(--white);border:none;width:16px;height:16px;font-size:12px;cursor:pointer;line-height:1;padding:0">✕</button>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p id="ep-no-images" style="font-size:13px;color:var(--dimtext)">No images yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- Upload form -->
+  <div style="display:flex;gap:8px;align-items:center">
+    <input type="file" id="ep-file-input" multiple accept="image/*"
+      style="font-size:13px;flex:1;border:1px solid var(--black);padding:5px">
+    <button type="button" class="btn" style="font-size:12px;padding:5px 12px;white-space:nowrap"
+      onclick="uploadImages({{ edit.id }})">Upload</button>
+  </div>
+  <p id="ep-upload-status" style="font-size:12px;color:var(--dimtext);margin-top:4px"></p>
+</div>
+
+<script>
+function deleteImage(entryId, imgId) {
+  if (!confirm('Delete this image?')) return;
+  fetch('/entry/' + entryId + '/images/' + imgId, {method:'DELETE'})
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if (data.ok) {
+        var el = document.getElementById('ep-img-' + imgId);
+        if (el) el.remove();
+      }
+    });
+}
+
+function uploadImages(entryId) {
+  var input = document.getElementById('ep-file-input');
+  if (!input.files.length) return;
+  var fd = new FormData();
+  for (var i=0; i<input.files.length; i++) fd.append('images', input.files[i]);
+  document.getElementById('ep-upload-status').textContent = 'Uploading…';
+  fetch('/entry/' + entryId + '/images', {method:'POST', body: fd})
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if (data.ok) {
+        var noImg = document.getElementById('ep-no-images');
+        if (noImg) noImg.remove();
+        var list = document.getElementById('ep-images-list');
+        data.images.forEach(function(img){
+          var div = document.createElement('div');
+          div.id = 'ep-img-' + img.id;
+          div.style.cssText = 'position:relative;display:inline-block';
+          div.innerHTML = '<img src="' + img.url + '" style="max-height:80px;max-width:100px;border:1px solid var(--grey);cursor:pointer" onclick="openLightbox(\'' + img.url + '\')">'
+            + '<button onclick="deleteImage(' + entryId + ',' + img.id + ')" style="position:absolute;top:-6px;right:-6px;background:var(--red);color:var(--white);border:none;width:16px;height:16px;font-size:12px;cursor:pointer;line-height:1;padding:0">✕</button>';
+          list.appendChild(div);
+        });
+        input.value = '';
+        document.getElementById('ep-upload-status').textContent = 'Uploaded ' + data.images.length + ' image(s).';
+      }
+    })
+    .catch(function(){ document.getElementById('ep-upload-status').textContent = 'Upload failed.'; });
+}
+</script>

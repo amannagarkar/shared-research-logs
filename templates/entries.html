@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}Entries{% endblock %}
+
+{% block outer %}
+<style>
+  html, body { height: 100vh; overflow: hidden; padding: 0 !important; }
+  .split-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  /* ── Big search bar + filters across the top ── */
+  .e-head { flex-shrink: 0; padding: 16px 20px 10px; border-bottom: 2px solid var(--black); }
+  .big-search { display: flex; align-items: center; border: 2px solid var(--black); background: var(--white); }
+  .big-search svg { margin: 0 12px 0 16px; flex-shrink: 0; }
+  .big-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--black); font-family: inherit; font-size: 22px; padding: 14px 12px 14px 0; }
+  .big-search input::placeholder { font-size: 16px; }
+  .big-search .hint { font-size: 12px; color: var(--dimtext); letter-spacing: .06em; text-transform: uppercase; padding: 0 14px; white-space: nowrap; }
+  .big-search button { align-self: stretch; border: none; border-left: 2px solid var(--black); background: none; color: var(--dimtext); font: inherit; font-size: 18px; padding: 0 16px; cursor: pointer; }
+  .big-search button:hover { color: var(--black); }
+  .e-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; }
+  .e-filters .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .e-filters .lbl { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dimtext); margin-right: 2px; }
+  .e-filters .filter-btn { font-size: 12px; padding: 3px 8px; cursor: pointer; font-family: inherit; }
+  .e-filters .filter-btn:not(.active) { background: none; }
+  .e-filters select { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--grey); background: var(--white); color: var(--black); border-radius: 0; max-width: 180px; text-transform: uppercase; letter-spacing: .04em; }
+  .e-filters .clear { color: var(--red); border-color: var(--red); }
+  .e-filters .push { margin-left: auto; }
+  .e-head [hidden] { display: none !important; }
+
+  /* ── Panes ── */
+  .split-body { display: flex; flex: 1; overflow: hidden; }
+  .left-pane { width: 44%; min-width: 300px; border-right: 2px solid var(--black); overflow-y: auto; padding: 10px 16px 90px; flex-shrink: 0; }
+  .right-pane { flex: 1; overflow-y: auto; padding: 24px 28px 90px; }
+
+  /* ── Detailed result rows ── */
+  .e-count { font-size: 12px; color: var(--dimtext); letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 8px; }
+  .ecard { padding: 10px 10px 9px; border-bottom: 1px solid var(--grey); border-left: 3px solid transparent; cursor: pointer; }
+  .ecard:hover { background: var(--soft); }
+  .ecard.selected { border-left-color: var(--line, var(--black)); background: var(--hl); }
+  .e-top { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .e-top .badge, .e-top .status { font-size: 12px; padding: 1px 5px; }
+  .e-date { margin-left: auto; font-family: monospace; font-size: 12px; color: var(--dimtext); white-space: nowrap; }
+  .e-title { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  .e-meta { font-size: 12px; color: var(--dimtext); margin-top: 2px; }
+  .e-body { font-size: 13px; line-height: 1.5; color: var(--dimtext); margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .e-body mark, .e-title mark { background: var(--line, var(--black)); color: var(--white); padding: 0 2px; }
+  .e-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+  .e-foot .tag { font-size: 12px; padding: 1px 5px; }
+  .e-words { margin-left: auto; font-size: 12px; color: var(--dimtext); white-space: nowrap; }
+  .e-none { font-size: 13px; color: var(--dimtext); padding: 14px 4px; }
+  .e-none a { color: var(--black); }
+  .left-pane.loading { opacity: .6; }
+
+  .empty-pane { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--dimtext); text-align: center; gap: 8px; }
+  .empty-pane .big { font-size: 34px; line-height: 1; }
+  .empty-pane p { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+
+  @media (max-width: 700px) {
+    .right-pane { display: none; }
+    .left-pane { width: 100%; border-right: none; }
+    .big-search input { font-size: 18px; }
+    .big-search .hint { display: none; }
+  }
+</style>
+
+<div class="split-shell">
+  <div class="e-head">
+    <form class="big-search" id="filter-form" action="/entries" method="get" onsubmit="return entriesEnter(event)">
+      <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="M10.5 10.5 15 15"/></svg>
+      <input type="text" name="q" id="search-input" value="{{ q }}" placeholder="Search titles, notes, tags, authors…" autocomplete="off" spellcheck="false" data-hero-search>
+      <span class="hint">↑ ↓ move · Enter open</span>
+      <button type="button" id="q-clear" title="Clear search" aria-label="Clear search" onclick="clearSearch()" {% if not q %}hidden{% endif %}>✕</button>
+    </form>
+
+    <div class="e-filters" id="e-filters">
+      <div class="grp" data-key="type">
+        <span class="lbl">Type</span>
+        <button type="button" class="filter-btn {{ 'active' if not filter_type }}" data-val="">All ({{ total }})</button>
+        {% for t in types %}{% if counts[t] %}<button type="button" class="filter-btn {{ 'active' if filter_type == t }}" data-val="{{ t }}">{{ t }} ({{ counts[t] }})</button>{% endif %}{% endfor %}
+      </div>
+      <div class="grp" data-key="status">
+        <span class="lbl">Status</span>
+        <button type="button" class="filter-btn {{ 'active' if not filter_status }}" data-val="">Any</button>
+        {% for s in statuses %}<button type="button" class="filter-btn {{ 'active' if filter_status == s }}" data-val="{{ s }}">{{ s }}</button>{% endfor %}
+      </div>
+      <div class="grp">
+        <span class="lbl">Tag</span>
+        <select id="f-tag" onchange="setFilter('tag', this.value)" aria-label="Filter by tag">
+          <option value="">Any tag</option>
+          {% for tag, n in all_tags %}<option value="{{ tag }}" {{ 'selected' if filter_tag == tag }}>{{ tag }} ({{ n }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="grp">
+        <span class="lbl">Sort</span>
+        <select id="f-sort" onchange="setFilter('sort', this.value)" aria-label="Sort entries">
+          <option value="best" {{ 'selected' if sort == 'best' }}>Best match</option>
+          <option value="new" {{ 'selected' if sort == 'new' }}>Newest</option>
+          <option value="updated" {{ 'selected' if sort == 'updated' }}>Recently edited</option>
+          <option value="old" {{ 'selected' if sort == 'old' }}>Oldest</option>
+          <option value="title" {{ 'selected' if sort == 'title' }}>Title A–Z</option>
+        </select>
+      </div>
+      <button type="button" class="filter-btn clear push" id="f-clear" onclick="clearFilters()" {% if not (filter_type or filter_status or filter_tag) %}hidden{% endif %}>✕ Clear filters</button>
+    </div>
+  </div>
+
+  <div class="split-body">
+    <div class="left-pane" id="left-pane">
+      {% include "_entry_list.html" %}
+    </div>
+    <div class="right-pane" id="right-pane">
+      <div class="empty-pane">
+        <span class="big">←</span>
+        <p>Select an entry to read</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var _selectedId = null;
+
+  async function loadEditForm(id) {
+    var pane = document.getElementById('right-pane');
+    pane.innerHTML = '<div class="empty-pane"><p>Loading…</p></div>';
+    try {
+      var res = await fetch('/entry/' + id + '/edit?partial=1');
+      pane.innerHTML = await res.text();
+      pane.scrollTop = 0;
+    } catch(e) {
+      pane.innerHTML = '<div class="empty-pane"><p>Failed to load form.</p></div>';
+    }
+  }
+
+  async function submitEdit(event, form, id) {
+    event.preventDefault();
+    var pane = document.getElementById('right-pane');
+    pane.innerHTML = '<div class="empty-pane"><p>Saving…</p></div>';
+    try {
+      var data = new URLSearchParams(new FormData(form));
+      var res = await fetch('/entry/' + id + '/edit?partial=1', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: data
+      });
+      pane.innerHTML = await res.text();
+      pane.scrollTop = 0;
+      // Refresh the row title in the left pane
+      var titleEl = document.querySelector('#row-' + id + ' .e-title');
+      var newTitle = data.get('title');
+      if (titleEl && newTitle) titleEl.textContent = newTitle;
+    } catch(e) {
+      pane.innerHTML = '<div class="empty-pane"><p>Save failed.</p></div>';
+    }
+  }
+
+  async function loadEntry(id, pushState) {
+    if (pushState === undefined) pushState = true;
+
+    // Highlight row
+    if (_selectedId !== null) {
+      var prev = document.getElementById('row-' + _selectedId);
+      if (prev) prev.classList.remove('selected');
+    }
+    _selectedId = id;
+    var row = document.getElementById('row-' + id);
+    if (row) row.classList.add('selected');
+
+    // Loading state
+    var pane = document.getElementById('right-pane');
+    pane.innerHTML = '<div class="empty-pane"><p>Loading…</p></div>';
+
+    try {
+      var res = await fetch('/entry/' + id + '?partial=1');
+      pane.innerHTML = await res.text();
+      pane.scrollTop = 0;
+    } catch(e) {
+      pane.innerHTML = '<div class="empty-pane"><p>Failed to load entry.</p></div>';
+    }
+
+    if (pushState) {
+      var url = new URL(window.location.href);
+      url.searchParams.set('selected', id);
+      history.pushState({ entryId: id }, '', url.toString());
+    }
+  }
+
+  // Load selected entry on page init (from URL param or first entry)
+  window.addEventListener('DOMContentLoaded', function() {
+    var params = new URLSearchParams(window.location.search);
+    var sel = params.get('selected');
+    if (sel) {
+      loadEntry(parseInt(sel), false);
+    } else {
+      // Auto-load first entry if list is non-empty
+      var firstRow = document.querySelector('.ecard[data-id]');
+      if (firstRow) loadEntry(parseInt(firstRow.dataset.id), false);
+    }
+  });
+
+  // Back/forward
+  window.addEventListener('popstate', function(e) {
+    if (e.state && e.state.entryId) {
+      loadEntry(e.state.entryId, false);
+    } else {
+      var pane = document.getElementById('right-pane');
+      pane.innerHTML = '<div class="empty-pane"><span class="big">←</span><p>Select an entry to read</p></div>';
+      if (_selectedId !== null) {
+        var r = document.getElementById('row-' + _selectedId);
+        if (r) r.classList.remove('selected');
+        _selectedId = null;
+      }
+    }
+  });
+
+  /* ── Live search + filters: the list reloads in place, the reader stays put ── */
+  var _state = { q: {{ q|tojson }}, type: {{ filter_type|tojson }}, status: {{ filter_status|tojson }}, tag: {{ filter_tag|tojson }}, sort: {{ sort|tojson }} };
+  var _seq = 0, _timer = null;
+  function stateUrl(partial) {
+    var p = new URLSearchParams();
+    ['q', 'type', 'status', 'tag'].forEach(function(k){ if (_state[k]) p.set(k, _state[k]); });
+    if (_state.sort && _state.sort !== (_state.q ? 'best' : 'new')) p.set('sort', _state.sort);
+    if (partial) p.set('partial', 'list');
+    return '/entries' + (p.toString() ? '?' + p.toString() : '');
+  }
+  function syncControls() {
+    document.querySelectorAll('#e-filters .grp[data-key]').forEach(function(g){
+      g.querySelectorAll('.filter-btn').forEach(function(b){ b.classList.toggle('active', (b.dataset.val || '') === (_state[g.dataset.key] || '')); });
+    });
+    document.getElementById('f-tag').value = _state.tag || '';
+    document.getElementById('f-sort').value = _state.sort || (_state.q ? 'best' : 'new');
+    document.getElementById('f-clear').hidden = !(_state.type || _state.status || _state.tag);
+    document.getElementById('q-clear').hidden = !_state.q;
+  }
+  function refreshList(openFirst) {
+    var my = ++_seq, pane = document.getElementById('left-pane');
+    pane.classList.add('loading');
+    syncControls();
+    var u = new URL(stateUrl(false), location.href);
+    if (_selectedId !== null) u.searchParams.set('selected', _selectedId);
+    history.replaceState(history.state, '', u);
+    return fetch(stateUrl(true)).then(function(r){ return r.text(); }).then(function(html){
+      if (my !== _seq) return;
+      pane.innerHTML = html; pane.scrollTop = 0; pane.classList.remove('loading');
+      var cur = _selectedId !== null && document.getElementById('row-' + _selectedId);
+      if (cur) cur.classList.add('selected');
+      else if (openFirst) { var first = pane.querySelector('.ecard[data-id]'); if (first) loadEntry(parseInt(first.dataset.id), false); }
+    });
+  }
+  function setFilter(key, val) {
+    _state[key] = val || '';
+    refreshList(true);
+  }
+  function clearFilters() { _state.type = _state.status = _state.tag = ''; refreshList(true); }
+  function clearSearch() { var i = document.getElementById('search-input'); i.value = ''; _state.q = ''; _state.sort = 'new'; refreshList(false); i.focus(); }
+  document.getElementById('e-filters').addEventListener('click', function(e){
+    var b = e.target.closest('.grp[data-key] .filter-btn'); if (!b) return;
+    setFilter(b.closest('.grp').dataset.key, b.dataset.val || '');
+  });
+  (function(){
+    var input = document.getElementById('search-input');
+    input.addEventListener('input', function(){
+      clearTimeout(_timer);
+      _timer = setTimeout(function(){
+        var was = _state.q; _state.q = input.value.trim();
+        if (!!was !== !!_state.q) _state.sort = _state.q ? 'best' : 'new';     // relevance while searching
+        refreshList(false);
+      }, 90);
+    });
+    function move(d) {
+      var cards = Array.prototype.slice.call(document.querySelectorAll('#left-pane .ecard'));
+      if (!cards.length) return;
+      var i = cards.findIndex(function(c){ return c.classList.contains('selected'); });
+      var next = cards[Math.max(0, Math.min(cards.length - 1, i + d))];
+      if (next) { loadEntry(parseInt(next.dataset.id)); next.scrollIntoView({block: 'nearest'}); }
+    }
+    input.addEventListener('keydown', function(e){
+      if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+      else if (typeof isExitKey === 'function' && isExitKey(e)) { e.preventDefault(); if (input.value) clearSearch(); input.blur(); }
+    });
+    window.entriesEnter = function(e) {
+      e.preventDefault();
+      clearTimeout(_timer); _state.q = input.value.trim();
+      refreshList(false).then(function(){
+        var first = document.querySelector('#left-pane .ecard[data-id]');
+        if (first) loadEntry(parseInt(first.dataset.id));
+        else if (_state.q) Nav.go('/log?type=note&title=' + encodeURIComponent(_state.q));
+      });
+      return false;
+    };
+    if (new URLSearchParams(location.search).get('focus') === '1') input.focus();
+  })();
+</script>
+{% endblock %}

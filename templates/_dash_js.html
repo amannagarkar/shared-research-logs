@@ -1,0 +1,100 @@
+<script>
+(function(){
+  // Clock
+  var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function clock() {
+    var d = new Date(), nowEl = document.getElementById('t-now');
+    if (!nowEl) return;
+    nowEl.textContent = (d.getHours()<10?'0':'') + d.getHours() + ':' + (d.getMinutes()<10?'0':'') + d.getMinutes();
+    document.getElementById('t-date').textContent = d.getDate() + ' ' + months[d.getMonth()];
+  }
+  clock(); setInterval(clock, 1000);
+
+  // Timer hero
+  var cfg = Focus.config();
+  document.getElementById('adj-f').value = cfg.focusMin;
+  document.getElementById('adj-b').value = cfg.breakMin;
+  Focus.subscribe(function(v){
+    var big = document.getElementById('t-big');
+    if (!big) return false;                           // left the dashboard: unsubscribe
+    big.textContent = v.time;
+    document.getElementById('t-phase-label').textContent = v.phase + (v.running || v.phase === 'IDLE' ? '' : ' · PAUSED');
+    document.getElementById('t-phase').className = 't-phase' + (v.phase === 'FOCUS' && v.running ? ' focus' : '');
+    document.getElementById('t-start').classList.toggle('on', v.running);
+    document.getElementById('t-todo').textContent = v.todoTitle ? 'On: ' + v.todoTitle : '';
+    document.querySelectorAll('.today li.focusing').forEach(function(li){ li.classList.remove('focusing'); });
+    if (v.todoId) { var li = document.getElementById('dt-' + v.todoId); if (li) li.classList.add('focusing'); }
+  });
+  window.dashAdj = function(which, delta) {
+    var el = document.getElementById(which === 'f' ? 'adj-f' : 'adj-b');
+    el.value = Math.max(1, (parseInt(el.value) || 0) + delta);
+    dashAdjSet();
+  };
+  window.dashAdjSet = function() {
+    Focus.setDurations(parseInt(document.getElementById('adj-f').value) || 52, parseInt(document.getElementById('adj-b').value) || 17);
+  };
+  window.dashDone = function(id, on) {
+    fetch('/todos/' + id + '/toggle', {method:'POST'}).then(function(){
+      var li = document.getElementById('dt-' + id); if (li) li.style.opacity = on ? .35 : 1;
+    });
+  };
+  ['dash-top', 'dash-todos', 'dash-later'].forEach(function(id){
+    makeSortable(document.getElementById(id), { item: 'li', handle: '.grip', onEnd: function(el, from){
+      postJSON('/todos/reorder', { ids: Array.prototype.map.call(from.querySelectorAll('li[data-id]'), function(li){ return li.dataset.id; }) });
+    }});
+  });
+  function syncCounts() {
+    document.getElementById('rest-count').textContent = document.querySelectorAll('#dash-todos li').length;
+    document.getElementById('top-hint').hidden = document.querySelectorAll('#dash-top li').length > 0;
+  }
+  window.dashStar = function(id) {
+    fetch('/todos/' + id + '/star', {method:'POST'}).then(function(r){ return r.json(); }).then(function(res){
+      var li = document.getElementById('dt-' + id); if (!li) return;
+      if (!res.ok) { var h = document.getElementById('top-hint'); h.textContent = res.error; h.hidden = false;
+        setTimeout(function(){ h.textContent = 'Star up to 3 to-dos (☆) to focus your day.'; syncCounts(); }, 2500); return; }
+      li.classList.toggle('starred', !!res.starred);
+      li.querySelector('.star').textContent = res.starred ? '★' : '☆';
+      document.getElementById(res.starred ? 'dash-top' : 'dash-todos').appendChild(li);
+      syncCounts();
+    });
+  };
+  window.dashFocus = function(id) {
+    var li = document.getElementById('dt-' + id); if (!li) return;
+    Focus.setTodo(id, li.dataset.title); Focus.start();
+  };
+  window.dashToggleRest = function(force) {
+    var head = document.querySelector('.todo-head'), wrap = document.getElementById('rest-wrap');
+    var collapse = force !== undefined ? force : !wrap.classList.contains('collapsed');
+    wrap.classList.toggle('collapsed', collapse); head.classList.toggle('collapsed', collapse);
+    if (force === undefined) localStorage.setItem('dashRestCollapsed', collapse ? '1' : '0');
+  };
+  (function(){
+    var pref = localStorage.getItem('dashRestCollapsed');
+    var hasTop = document.querySelector('.todo-head').dataset.hasTop === '1';
+    dashToggleRest(pref === null ? hasTop : pref === '1');
+  })();
+  window.dashDel = function(id) {
+    fetch('/todos/' + id + '/delete', {method:'POST'}).then(function(){ var li = document.getElementById('dt-' + id); if (li) li.remove(); syncCounts(); });
+  };
+  window.dashAdd = function(e, el) {
+    if (e.key !== 'Enter' || !el.value.trim()) return;
+    var title = el.value.trim(), d = new Date(), fd = new FormData();
+    var iso = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    fd.append('title', title); fd.append('due_date', iso); fd.append('priority', 'medium');
+    el.value = '';
+    fetch('/todos', {method:'POST', body: fd, headers: {'Accept':'application/json'}}).then(function(r){ return r.json(); }).then(function(res){
+      var li = document.createElement('li'), id = res.id;
+      li.id = 'dt-' + id; li.dataset.id = id; li.dataset.title = res.title || title;
+      li.innerHTML = '<span class="grip" title="Drag to reorder">⋮⋮</span><input type="checkbox" onchange="dashDone(' + id + ', this.checked)">'
+        + '<button type="button" class="cat ' + (res.category || 'work') + '" onclick="todoCat(' + id + ', this)" title="Click to switch work/personal"></button>'
+        + '<span class="tt" onclick="todoNotes(' + id + ', this.closest(\'li\'))" title="Click for notes (go into the weekly update)"></span><span class="m fm"></span>'
+        + '<button type="button" class="act play" onclick="dashFocus(' + id + ')" title="Focus on this">▶</button>'
+        + '<button type="button" class="act star" onclick="dashStar(' + id + ')" title="Top 3 for today">☆</button>'
+        + '<button type="button" class="del" onclick="dashDel(' + id + ')" title="Delete to-do">✕</button>';
+      li.querySelector('.tt').textContent = res.title || title;
+      document.getElementById('dash-todos').appendChild(li);
+      syncCounts();
+    });
+  };
+})();
+</script>

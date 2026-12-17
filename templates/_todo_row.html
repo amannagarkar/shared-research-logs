@@ -1,0 +1,14 @@
+{% macro todo_row(t, show_due=False) -%}
+<li id="dt-{{ t.id }}" data-id="{{ t.id }}" data-title="{{ t.title }}" data-notes="{{ t.notes or '' }}" class="{{ 'starred' if t.starred }} {{ 'has-notes' if t.notes }}">
+  <span class="grip" title="Drag to reorder">⋮⋮</span>
+  <input type="checkbox" onchange="dashDone({{ t.id }}, this.checked)">
+  <button type="button" class="cat {{ t.category or 'work' }}" onclick="todoCat({{ t.id }}, this)" title="{{ 'Personal' if t.category == 'personal' else 'Work' }} · click to switch"></button>
+  <span class="tt" onclick="todoNotes({{ t.id }}, this.closest('li'))" title="Click for notes (go into the weekly update)">{{ t.title }}</span>
+  {% if t.carried_from %}<span class="m" title="Carried over since {{ t.carried_from }}">↻ {{ t.carried_from[5:] }}</span>{% endif %}
+  {% if show_due %}<span class="m due-tag">{{ t.due_date[5:] if t.due_date else 'no date' }}</span>{% endif %}
+  <span class="m fm" title="Focus time on this to-do">{% if t.focus_min %}{{ (t.focus_min // 60 ~ 'h ') if t.focus_min >= 60 }}{{ t.focus_min % 60 }}m{% endif %}</span>
+  <button type="button" class="act play" onclick="dashFocus({{ t.id }})" title="Focus on this">▶</button>
+  <button type="button" class="act star" onclick="dashStar({{ t.id }})" title="Top 3 for today">{{ '★' if t.starred else '☆' }}</button>
+  <button type="button" class="del" onclick="dashDel({{ t.id }})" title="Delete to-do">✕</button>
+</li>
+{%- endmacro %}

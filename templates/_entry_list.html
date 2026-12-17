@@ -1,0 +1,21 @@
+<p class="e-count" id="e-count">{{ entries|length }} entr{{ 'y' if entries|length == 1 else 'ies' }}{% if q %} for “{{ q }}”{% endif %}{% if filter_type %} · {{ filter_type }}{% endif %}{% if filter_status %} · {{ filter_status }}{% endif %}{% if filter_tag %} · #{{ filter_tag }}{% endif %}</p>
+{% for e in entries %}
+<div class="ecard" id="row-{{ e.id }}" data-id="{{ e.id }}" onclick="loadEntry({{ e.id }})">
+  <div class="e-top">
+    <span class="badge {{ e.type }}">{{ e.type }}</span>
+    {% if e.type in ('paper', 'book') and e.status %}<span class="status {{ e.status }}">{{ e.status }}</span>{% endif %}
+    <span class="e-date" title="Created {{ e.day }}{% if e.edited and e.edited != e.day %}, edited {{ e.edited }}{% endif %}">{{ e.day }}</span>
+  </div>
+  <div class="e-title">{{ e.title }}</div>
+  {% if e.authors or e.venue or e.year or (e.type == 'meeting' and e.meeting_date) or e.deadline %}
+  <div class="e-meta">{% if e.authors %}{{ e.authors[:70] }}{% if e.authors|length > 70 %}…{% endif %}{% endif %}{% if e.year %} · {{ e.year }}{% endif %}{% if e.venue %} · {{ e.venue }}{% endif %}{% if e.type == 'meeting' and e.meeting_date %}Met {{ e.meeting_date }}{% endif %}{% if e.deadline %} · <span class="overdue">due {{ e.deadline }}</span>{% endif %}</div>
+  {% endif %}
+  {% if e.preview %}<div class="e-body">{{ e.preview }}</div>{% endif %}
+  <div class="e-foot">
+    {% for tag in e.tags_list[:6] %}<a class="tag" href="/entries?tag={{ tag|urlencode }}" data-tag="{{ tag }}" onclick="event.stopPropagation(); event.preventDefault(); setFilter('tag', this.dataset.tag)">{{ tag }}</a>{% endfor %}
+    <span class="e-words">{% if e.words %}{{ e.words }} words{% endif %}{% if e.edited and e.edited != e.day %} · edited {{ e.edited[5:] }}{% endif %}</span>
+  </div>
+</div>
+{% else %}
+<p class="e-none">{% if q %}Nothing matches “{{ q }}”. <a href="/log?type=note&amp;title={{ q|urlencode }}">Log it as a new note →</a>{% else %}No entries here. <a href="/log">Log one →</a>{% endif %}</p>
+{% endfor %}

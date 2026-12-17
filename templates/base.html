@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}PhD Research{% endblock %} — Research Log</title>
+<link rel="preload" href="/static/fonts/sharetechmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/dseg7-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/dseg14-bold.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#0f0e12">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<script>(function(){var t=localStorage.getItem('theme')||'crt',d=document.documentElement;d.dataset.theme=t;d.dataset.timer=localStorage.getItem('timerFont')||'lines';if(localStorage.getItem('fx')==='off')d.dataset.fx='off';window.THEME_BG={crt:'#0f0e12','lcd-dark':'#060a14',monokai:'#272822',tokyo:'#1a1b26',lcd:'#9ca37f',dark:'#0d0d0f',light:'#ffffff'};document.querySelector('meta[name=theme-color]').content=THEME_BG[t]||'#0f0e12';})();</script>
+<link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
+<link rel="preload" href="/static/fonts/silkscreen-400.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/static/app-head.js?v={{ asset_v }}"></script>
+</head>
+<body data-page="{{ request.endpoint }}">
+<div id="page">
+{% block outer %}
+<div class="wrap">
+  {% block content %}{% endblock %}
+</div>
+{% endblock %}
+</div>
+
+<!-- ── Floating nav (FAB) ── -->
+<nav id="fab" aria-label="Navigation">
+  <div class="fab-side l">
+    <a href="/dashboard" class="fab-link" data-path="/dashboard" title="1">Home</a>
+    <a href="/entries" class="fab-link" data-path="/entries" title="2">Entries</a>
+  </div>
+  <button type="button" class="fab-main fab-sync" id="fab-sync" onclick="syncNow(true)" title="Sync shared items (/)" aria-label="Sync shared items">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.3L20 15.5"/><path d="M20 20v-4.5h-4.5"/></svg>
+  </button>
+  <div class="fab-side r">
+    <a href="/calendar" class="fab-link" data-path="/calendar" title="3">Calendar</a>
+    <a href="/gallery" class="fab-link" data-path="/gallery" title="4">Gallery</a>
+    <button type="button" class="fab-help" onclick="openHelp()" title="Settings: theme, shortcuts, feature requests (?)">⚙</button>
+  </div>
+</nav>
+
+
+<!-- ── Shortcuts + feature requests (FAB "?" or press ?) ── -->
+<div id="help" hidden onclick="if(event.target===this)closeHelp()">
+  <div class="help-box">
+    <div class="help-col">
+      <h3>Settings</h3>
+      <label class="theme-pick">Theme
+        <select id="theme-select" onchange="setTheme(this.value)">
+          <option value="crt">CRT terminal</option>
+          <option value="lcd-dark">Retro LCD · dark</option>
+          <option value="lcd">Retro LCD · light</option>
+          <option value="monokai">Monokai</option>
+          <option value="tokyo">Tokyo Night</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light (original)</option>
+        </select>
+      </label>
+      <label class="theme-pick">Effects
+        <select id="fx-select" onchange="setFx(this.value)">
+          <option value="on">Full (glow, scanlines, blur)</option>
+          <option value="off">Off (lighter on memory and battery)</option>
+        </select>
+      </label>
+      <label class="theme-pick">Timer
+        <select id="timer-select" onchange="setTimerFont(this.value)">
+          <option value="lines">Segment lines (bold)</option>
+          <option value="lines-thin">Segment lines (thin)</option>
+          <option value="pixel">Pixel</option>
+        </select>
+      </label>
+      <h4>Shortcuts</h4>
+      <dl>
+        <dt>1 · 2 · 3 · 4</dt><dd>Home · Entries &amp; search · Calendar · Gallery</dd>
+        <dt>&gt; · N</dt><dd>New entry</dd>
+        <dt>/ · Y</dt><dd>Quick sync of shared items (centre button)</dd>
+        <dt>T</dt><dd>Add a to-do</dd>
+        <dt>E</dt><dd>Entries, cursor in the search bar</dd>
+        <dt>← →</dt><dd>Older / newer entry</dd>
+        <dt>?</dt><dd>Settings (this panel)</dd>
+        <dt>⇧⌫</dt><dd>Close / clear search (Shift+Delete)</dd>
+        <dt>⌘R</dt><dd>Reload</dd>
+        <dt>⌘⇧§</dt><dd>Quick capture, from any app</dd>
+      </dl>
+      <h4>Timer</h4>
+      <dl>
+        <dt>S · P · R</dt><dd>Start · pause · reset</dd>
+        <dt>+ · −</dt><dd>Focus length +5 / −5 min</dd>
+        <dt>B then + · −</dt><dd>Break length +1 / −1 min</dd>
+      </dl>
+      <h4>Entries &amp; search</h4>
+      <dl>
+        <dt>↑ ↓ · Enter</dt><dd>Move through results · open first</dd>
+      </dl>
+      <h4>To-dos</h4>
+      <dl>
+        <dt>Enter</dt><dd>Add to-do</dd>
+        <dt>p: …</dt><dd>Add as personal (orange)</dd>
+        <dt>Click title</dt><dd>Task notes · ⌘↵ or ⇧⌫ to close</dd>
+        <dt>⋮⋮ drag</dt><dd>Reorder · move to another day</dd>
+      </dl>
+    </div>
+    <div class="help-col">
+      <h3>Sharing</h3>
+      <p class="share-hint">Only the Shared tile on Home is sent to the hub. Entries, notes and your own to-dos never leave this computer.</p>
+      <label class="theme-pick">Your name <input id="share-name" type="text" placeholder="e.g. Alex" autocomplete="off"></label>
+      <label class="theme-pick">Hub address <input id="share-hub" type="text" placeholder="e.g. 192.168.1.20:5051 (empty = off)" autocomplete="off" spellcheck="false"></label>
+      <label class="theme-pick">Shared key <input id="share-key" type="text" placeholder="same on both computers, 8+ characters" autocomplete="off" spellcheck="false"></label>
+      <p style="display:flex;gap:10px;align-items:center;margin:8px 0 14px"><button type="button" class="btn" onclick="shareSave()">Save &amp; sync</button><span class="share-hint" id="share-status"></span></p>
+      <p style="margin-bottom:18px"><a class="btn btn-ghost" href="/export.txt" download data-no-nav>Export everything to .txt</a></p>
+      <h3>Data folder</h3>
+      <p class="share-hint">Where your entries, to-dos and shared files are read from and saved to. Point it at a folder that already has your data to open it, or at an empty folder to copy your data there. Nothing is deleted.</p>
+      <label class="theme-pick">Folder <input id="data-path" type="text" placeholder="full path, e.g. D:\ResearchLog" autocomplete="off" spellcheck="false"></label>
+      <p style="display:flex;gap:10px;align-items:center;margin:8px 0 6px"><button type="button" class="btn" onclick="dataFolderSave()">Use this folder</button><button type="button" class="btn btn-ghost" onclick="document.getElementById('data-path').value='';dataFolderSave()">Reset to default</button></p>
+      <p class="share-hint" id="data-status" style="margin-bottom:18px"></p>
+      <h3>Feature requests</h3>
+      <textarea id="fr-text" placeholder="What should the dashboard do next? ⌘↵ to send"></textarea>
+      <button type="button" class="btn" onclick="frSend()">Send request</button>
+      <ul id="fr-list"></ul>
+    </div>
+    <button type="button" class="help-x" onclick="closeHelp()" aria-label="Close">✕</button>
+  </div>
+</div>
+
+<!-- ── Lightbox overlay (global) ── -->
+<div id="lightbox-overlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.92);z-index:99999;align-items:center;justify-content:center;cursor:pointer" onclick="closeLightbox()">
+  <img id="lightbox-img" src="" alt="" style="max-width:94vw;max-height:94vh;object-fit:contain;border:2px solid var(--white)">
+</div>
+
+<!-- ── Focus Timer Widget (hidden on dashboard, which shows the big one) ── -->
+<div id="focus-widget">
+  <div id="focus-collapsed" onclick="focusToggle()">
+    ◷ <span id="focus-status-text">IDLE</span>
+  </div>
+  <div id="focus-expanded" style="position:relative">
+    <button id="focus-close-btn" onclick="focusToggle()">✕</button>
+    <div id="focus-phase">IDLE</div>
+    <div id="focus-countdown">52:00</div>
+    <div class="focus-btn-row">
+      <button class="focus-btn" onclick="Focus.start()">Start</button>
+      <button class="focus-btn ghost" onclick="Focus.pause()">Pause</button>
+      <button class="focus-btn ghost" onclick="Focus.reset()">Reset</button>
+    </div>
+    <label style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dimtext)">Working on</label>
+    <select id="focus-entry-select" onchange="Focus.setEntry(this.value, this.options[this.selectedIndex].text)">
+      <option value="">— none —</option>
+    </select>
+  </div>
+</div>
+
+<script src="/static/app.js?v={{ asset_v }}"></script>
+
+</body>
+</html>

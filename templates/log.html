@@ -1,0 +1,375 @@
+{% extends "_partial_base.html" if partial else "base.html" %}
+{% block title %}{{ 'Edit Entry' if edit else 'Log Entry' }}{% endblock %}
+
+{% block content %}
+
+<h2 class="section-title">{{ 'Edit Entry' if edit else 'Log New Entry' }}</h2>
+
+<!-- Type selector (only on new entries) -->
+{% if not edit %}
+<div style="display:flex;gap:0;margin-bottom:28px;border:2px solid var(--black)">
+  {% for t in types %}
+  <label style="flex:1;text-align:center;cursor:pointer">
+    <input type="radio" name="_type_select" value="{{ t }}"
+      {{ 'checked' if t == prefill_type }}
+      onchange="switchType(this.value)"
+      style="display:none">
+    <span id="tab-{{ t }}" style="
+      display:block;
+      padding:9px 0;
+      font-size:13px;
+      font-weight:700;
+      letter-spacing:.06em;
+      text-transform:uppercase;
+      border-right:{% if not loop.last %}1px solid var(--black){% else %}none{% endif %};
+      background:{{ 'var(--black)' if t == prefill_type else 'var(--white)' }};
+      color:{{ 'var(--white)' if t == prefill_type else 'var(--dimtext)' }};
+      cursor:pointer;
+    ">{{ t }}</span>
+  </label>
+  {% endfor %}
+</div>
+{% endif %}
+
+<form method="POST" enctype="multipart/form-data" action="{{ '/entry/' + edit.id|string + '/edit' if edit else '/log' }}" id="log-form">
+  <input type="hidden" name="type" id="type-field" value="{{ edit.type if edit else prefill_type }}">
+
+  <!-- ── Common fields ── -->
+  <div class="field">
+    <label for="title">Title <span style="color:var(--red)">*</span></label>
+    <input type="text" id="title" name="title" required
+      value="{{ edit.title if edit else request.args.get('title', '') }}"
+      placeholder="{% if (edit.type if edit else prefill_type) == 'paper' %}e.g. Attention Is All You Need{% elif (edit.type if edit else prefill_type) == 'idea' %}e.g. Use contrastive learning for X{% elif (edit.type if edit else prefill_type) == 'meeting' %}e.g. Advisor meeting — March 2026{% else %}e.g. Thoughts on representation learning{% endif %}">
+  </div>
+
+  <div class="field">
+    <label for="tags">Tags</label>
+    <input type="text" id="tags" name="tags"
+      value="{{ edit.tags if edit else '' }}"
+      placeholder="e.g. transformers, nlp, attention (comma-separated)">
+    <span class="hint">Separate with commas. Used for filtering and navigation.</span>
+  </div>
+
+  <!-- ── Paper fields ── -->
+  <div id="section-paper" class="type-section" style="{{ '' if (edit.type if edit else prefill_type) == 'paper' else 'display:none' }}">
+    <span class="section-title" style="color:var(--blue)">● Paper Details</span>
+    <div class="field">
+      <label for="url">Link (arXiv, DOI, publisher page)</label>
+      <div class="url-row">
+        <input type="url" id="url" name="url"
+          value="{{ edit.url if edit else prefill_url }}"
+          placeholder="Paste a link and press Auto-fill">
+        <button type="button" class="btn" id="autofill-btn" onclick="autofill()">Auto-fill</button>
+      </div>
+      <span class="hint" id="autofill-status">Fills title, authors, venue, year and abstract from the link.
+        {% if not edit %}Or clip straight from Safari: <a href="#" onclick="document.getElementById('clipper').hidden=!document.getElementById('clipper').hidden;return false" style="color:var(--black)">set up one-click capture</a>.{% endif %}</span>
+    </div>
+    {% if not edit %}
+    <div id="clipper" hidden class="clipper">
+      <p><strong>One-click capture from Safari.</strong> Show the Favorites bar (⇧⌘B), then drag this button onto it:</p>
+      <p><a class="btn" id="bookmarklet" data-no-instant href="javascript:(function(){var m={};document.querySelectorAll('meta').forEach(function(e){var k=(e.getAttribute('name')||e.getAttribute('property')||'').toLowerCase();if(!/^(citation_(?!reference)|og:|dc\.|prism\.|description$)/.test(k))return;(m[k]=m[k]||[]).push((e.getAttribute('content')||'').slice(0,3000))});var s=String(window.getSelection()).slice(0,2000);window.open('{{ request.host_url }}clip?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)+'&sel='+encodeURIComponent(s)+'&m='+encodeURIComponent(JSON.stringify(m)),'research_clip','width=440,height=300')})();">＋ Research Log</a></p>
+      <p>On any paper page, click it: the paper is logged as <em>to-read</em> with its metadata filled in. Any text you’ve highlighted is saved as a quote in your notes.</p>
+    </div>
+    {% endif %}
+    <div class="grid2">
+      <div class="field">
+        <label for="authors">Authors</label>
+        <input type="text" id="authors" name="authors"
+          value="{{ edit.authors if edit else '' }}"
+          placeholder="e.g. Vaswani, Shazeer, Parmar et al.">
+      </div>
+      <div class="field">
+        <label for="venue">Venue / Journal</label>
+        <input type="text" id="venue" name="venue"
+          value="{{ edit.venue if edit else '' }}"
+          placeholder="e.g. NeurIPS 2017">
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label for="year">Year</label>
+        <input type="number" id="year" name="year" min="1900" max="2100"
+          value="{{ edit.year if edit and edit.year else '' }}"
+          placeholder="e.g. 2017">
+      </div>
+      <div class="field">
+        <label for="rating">Rating (1–5)</label>
+        <input type="number" id="rating" name="rating" min="1" max="5"
+          value="{{ edit.rating if edit and edit.rating else '' }}"
+          placeholder="e.g. 4">
+      </div>
+      <div class="field">
+        <label for="status">Reading Status</label>
+        <select id="status" name="status">
+          {% for s in statuses %}
+          <option value="{{ s }}" {{ 'selected' if (edit and edit.status == s) or (not edit and s == 'to-read') }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="abstract">Abstract</label>
+      <textarea id="abstract" name="abstract" style="min-height:90px" placeholder="Paste or summarise the abstract…">{{ edit.abstract if edit else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label for="key_contributions">Key Contributions</label>
+      <textarea id="key_contributions" name="key_contributions" placeholder="What does this paper contribute? Markdown supported.">{{ edit.key_contributions if edit else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label for="limitations">Limitations / Critiques</label>
+      <textarea id="limitations" name="limitations" placeholder="What are the weaknesses or open questions? Markdown supported.">{{ edit.limitations if edit else '' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Idea fields ── -->
+  <div id="section-idea" class="type-section" style="{{ '' if (edit.type if edit else prefill_type) == 'idea' else 'display:none' }}">
+    <span class="section-title" style="color:var(--green)">● Idea Details</span>
+    <div class="field">
+      <label for="related_papers">Related Papers / References</label>
+      <input type="text" id="related_papers" name="related_papers"
+        value="{{ edit.related_papers if edit else '' }}"
+        placeholder="e.g. Vaswani 2017, BERT, my entry #12">
+      <span class="hint">Free-form references to related work.</span>
+    </div>
+  </div>
+
+  <!-- ── Meeting fields ── -->
+  <div id="section-meeting" class="type-section" style="{{ '' if (edit.type if edit else prefill_type) == 'meeting' else 'display:none' }}">
+    <span class="section-title" style="color:var(--orange)">● Meeting Details</span>
+    <div class="grid2">
+      <div class="field">
+        <label for="meeting_date">Meeting Date</label>
+        <input type="date" id="meeting_date" name="meeting_date"
+          value="{{ edit.meeting_date if edit else '' }}">
+      </div>
+      <div class="field">
+        <label for="attendees">Attendees</label>
+        <input type="text" id="attendees" name="attendees"
+          value="{{ edit.attendees if edit else '' }}"
+          placeholder="e.g. Advisor, Collaborator A">
+      </div>
+    </div>
+    <div class="field">
+      <label for="agenda">Agenda / Discussion</label>
+      <textarea id="agenda" name="agenda" style="min-height:100px" placeholder="What was discussed? Markdown supported.">{{ edit.agenda if edit else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label for="action_items">Action Items</label>
+      <textarea id="action_items" name="action_items" placeholder="- [ ] Read X paper&#10;- [ ] Run experiment Y&#10;Markdown supported.">{{ edit.action_items if edit else '' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Book fields ── -->
+  <div id="section-book" class="type-section" style="{{ '' if (edit.type if edit else prefill_type) == 'book' else 'display:none' }}">
+    <span class="section-title" style="color:var(--purple)">● Book Details</span>
+    <div class="grid2">
+      <div class="field">
+        <label for="book_authors">Author(s)</label>
+        <input type="text" id="book_authors" name="authors"
+          value="{{ edit.authors if edit else '' }}"
+          placeholder="e.g. Kahneman, Daniel">
+      </div>
+      <div class="field">
+        <label for="book_genre">Genre / Category</label>
+        <input type="text" id="book_genre" name="book_genre"
+          value="{{ edit.book_genre if edit else '' }}"
+          placeholder="e.g. Cognitive Science, Philosophy">
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="book_chapters">Chapters Progress</label>
+        <input type="text" id="book_chapters" name="book_chapters"
+          value="{{ edit.book_chapters if edit else '' }}"
+          placeholder="e.g. Ch. 4 of 12">
+      </div>
+      <div class="field">
+        <label for="book_status">Reading Status</label>
+        <select id="book_status" name="status">
+          {% for s in statuses %}
+          <option value="{{ s }}" {{ 'selected' if (edit and edit.status == s) or (not edit and s == 'to-read') }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="abstract">Key Arguments / Summary</label>
+      <textarea id="book_abstract" name="abstract" style="min-height:80px" placeholder="Key arguments, thesis, or summary…">{{ edit.abstract if edit else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label for="book_quotes">Notable Quotes</label>
+      <textarea id="book_quotes" name="book_quotes" placeholder="Notable quotes or passages. Markdown supported.">{{ edit.book_quotes if edit else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label for="book_research_connection">Research Connection</label>
+      <textarea id="book_research_connection" name="book_research_connection" placeholder="How does this connect to your research? Markdown supported.">{{ edit.book_research_connection if edit else '' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Deadline (all types) ── -->
+  <div class="field" style="margin-top:4px">
+    <label for="deadline">Due Date (optional)</label>
+    <input type="date" id="deadline" name="deadline"
+      value="{{ edit.deadline if edit and edit.deadline else '' }}">
+    <span class="hint">Shows as a DUE badge on the calendar.</span>
+  </div>
+
+  <!-- ── Notes (all types) ── -->
+  <div id="section-update" class="type-section" style="{{ '' if (edit.type if edit else prefill_type) == 'update' else 'display:none' }}">
+    <span class="section-title" style="color:var(--pink)">● Weekly Update</span>
+    <p style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="weeklyDraft(true)">✦ Draft from this week</button>
+      <span class="hint" id="draft-status">Pulls in this week's finished to-dos, plan progress, papers, meetings, focus time and open action items.</span>
+    </p>
+  </div>
+
+  <span class="section-title">● Notes</span>
+  <div class="field">
+    <label for="notes">
+      {% if (edit.type if edit else prefill_type) == 'paper' %}Your Notes &amp; Thoughts
+      {% elif (edit.type if edit else prefill_type) == 'idea' %}Description &amp; Exploration
+      {% elif (edit.type if edit else prefill_type) == 'meeting' %}Additional Notes
+      {% else %}Content
+      {% endif %}
+    </label>
+    <textarea id="notes" name="notes" style="min-height:160px"
+      placeholder="Markdown supported. Write freely — equations, code blocks, bullet points…">{{ edit.notes if edit else '' }}</textarea>
+    <span class="hint">Markdown is rendered on the entry page. Supports **bold**, *italic*, `code`, tables, and more.</span>
+  </div>
+
+  <!-- ── Images (all types) ── -->
+  <div class="field">
+    <label>Images</label>
+    <div class="img-drop" id="img-drop" onclick="document.getElementById('img-input').click()">
+      <input type="file" id="img-input" name="images" multiple accept="image/*" hidden onchange="imgPreview()">
+      <span id="img-hint">Click, drop, or paste (⌘V) images. They upload with the entry.</span>
+      <div id="img-previews"></div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:12px;margin-top:8px;align-items:center">
+    <button type="submit" class="btn" style="flex:1">
+      {{ 'Save Changes' if edit else 'Log Entry' }}
+    </button>
+    <a href="{{ '/entry/' + edit.id|string if edit else '/' }}" class="btn btn-ghost"{% if partial %} onclick="event.preventDefault(); window.dashCancelLog && dashCancelLog()"{% endif %}>Cancel</a>
+  </div>
+</form>
+
+
+<style>
+  .url-row { display: flex; gap: 0; }
+  .url-row input { flex: 1; }
+  .url-row .btn { padding: 7px 14px; font-size: 12px; border-width: 1px; white-space: nowrap; }
+  .clipper { border: 1px solid var(--grey); padding: 12px 14px; margin-bottom: 14px; font-size: 13px; }
+  .clipper p { margin-bottom: 8px; }
+  .clipper p:last-child { margin-bottom: 0; color: var(--dimtext); }
+  .clipper .btn { font-size: 12px; padding: 5px 12px; cursor: grab; }
+  .img-drop { border: 1px dashed var(--grey2); padding: 12px; cursor: pointer; font-size: 13px; color: var(--dimtext); }
+  .img-drop.over { border-color: var(--black); background: var(--soft); }
+  #img-previews { display: flex; flex-wrap: wrap; gap: 8px; }
+  #img-previews:not(:empty) { margin-top: 10px; }
+  #img-previews figure { position: relative; }
+  #img-previews img { height: 70px; display: block; border: 1px solid var(--grey); }
+  #img-previews button { position: absolute; top: 2px; right: 2px; background: var(--black); color: var(--white); border: none; width: 18px; height: 18px; font-size: 12px; cursor: pointer; }
+</style>
+<script>
+var _imgFiles = [];
+function _syncImgInput() {
+  var dt = new DataTransfer();
+  _imgFiles.forEach(function(f){ dt.items.add(f); });
+  document.getElementById('img-input').files = dt.files;
+  var box = document.getElementById('img-previews');
+  box.innerHTML = '';
+  _imgFiles.forEach(function(f, i){
+    var fig = document.createElement('figure'), img = document.createElement('img'), b = document.createElement('button');
+    img.src = URL.createObjectURL(f); b.type = 'button'; b.textContent = '✕';
+    b.onclick = function(ev){ ev.stopPropagation(); _imgFiles.splice(i, 1); _syncImgInput(); };
+    fig.appendChild(img); fig.appendChild(b); box.appendChild(fig);
+  });
+  document.getElementById('img-hint').textContent = _imgFiles.length
+    ? _imgFiles.length + ' image' + (_imgFiles.length > 1 ? 's' : '') + ' attached. Click to add more.'
+    : 'Click, drop, or paste (⌘V) images. They upload with the entry.';
+}
+function _addImgs(list) {
+  for (var i = 0; i < list.length; i++) if (list[i].type.indexOf('image/') === 0) {
+    var f = list[i];
+    if (!f.name || f.name === 'image.png') f = new File([f], 'pasted-' + Date.now() + '-' + i + '.png', {type: f.type});
+    _imgFiles.push(f);
+  }
+  _syncImgInput();
+}
+function imgPreview() { _addImgs(Array.prototype.slice.call(document.getElementById('img-input').files)); }
+(function(){
+  var drop = document.getElementById('img-drop');
+  ['dragenter','dragover'].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave','drop'].forEach(function(t){ drop.addEventListener(t, function(){ drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function(e){ e.preventDefault(); _addImgs(e.dataTransfer.files); });
+  document.getElementById('log-form').addEventListener('paste', function(e){
+    var files = e.clipboardData && e.clipboardData.files;
+    if (files && files.length) { e.preventDefault(); _addImgs(files); }
+  });
+})();
+
+function autofill() {
+  var url = document.getElementById('url').value.trim(), st = document.getElementById('autofill-status'), btn = document.getElementById('autofill-btn');
+  if (!url) { st.textContent = 'Paste a link first.'; return; }
+  btn.disabled = true; btn.textContent = '…'; st.textContent = 'Fetching metadata…';
+  fetch('/api/extract?url=' + encodeURIComponent(url)).then(function(r){ return r.json(); }).then(function(d){
+    btn.disabled = false; btn.textContent = 'Auto-fill';
+    if (!d.ok) { st.textContent = d.error || 'Could not read that link.'; return; }
+    var filled = [];
+    function set(id, v) { var el = document.getElementById(id); if (el && v && !el.value.trim()) { el.value = v; filled.push(id); } }
+    set('title', d.title); set('authors', d.authors); set('venue', d.venue); set('year', d.year); set('abstract', d.abstract);
+    if (d.url && d.url !== url) document.getElementById('url').value = d.url;
+    st.textContent = filled.length ? 'Filled: ' + filled.join(', ') + '.' : 'Nothing new to fill (fields already have values, or the page has no metadata).';
+  }).catch(function(){ btn.disabled = false; btn.textContent = 'Auto-fill'; st.textContent = 'Could not reach that link.'; });
+}
+{% if prefill_url and not edit %}autofill();{% endif %}
+function weeklyDraft(ask) {
+  var notes = document.getElementById('notes'), title = document.getElementById('title'), st = document.getElementById('draft-status');
+  if (ask && notes.value.trim() && !confirm('Replace your current notes with the draft?')) return;
+  st.textContent = 'Drafting…';
+  fetch('/api/weekly-draft').then(function(r){ return r.json(); }).then(function(d){
+    notes.value = d.notes;
+    if (!title.value.trim() || /^Weekly Update/.test(title.value)) title.value = d.title;
+    st.textContent = 'Draft ready. Edit it, then press Log Entry.';
+    notes.focus(); notes.setSelectionRange(0, 0); notes.scrollTop = 0;
+  });
+}
+{% if request.args.get('draft') and not edit %}weeklyDraft(false);{% endif %}
+
+/* Plain text entries: no title needed, no markdown, nothing but a text box */
+function plainMode(t) {
+  var plain = t === 'text', title = document.getElementById('title'), notes = document.getElementById('notes');
+  if (title) { title.required = !plain; if (plain) title.placeholder = 'Title (optional)'; }
+  if (notes) { notes.placeholder = plain ? 'Just type. Saved exactly as written, no formatting.' : 'Markdown supported. Write freely — equations, code blocks, bullet points…'; notes.style.minHeight = plain ? '46vh' : '160px'; }
+  var hint = notes && notes.parentNode.querySelector('.hint'); if (hint) hint.style.display = plain ? 'none' : '';
+}
+plainMode(document.getElementById('type-field').value);
+function switchType(t) {
+  document.getElementById('type-field').value = t;
+  ['paper','idea','note','text','meeting','book','update'].forEach(function(x) {
+    var s = document.getElementById('section-' + x);
+    if (s) s.style.display = (x === t) ? '' : 'none';
+    var tab = document.getElementById('tab-' + x);
+    if (tab) {
+      tab.style.background = (x === t) ? 'var(--black)' : 'var(--white)';
+      tab.style.color = (x === t) ? 'var(--white)' : 'var(--dimtext)';
+    }
+  });
+  // Update notes label
+  var labels = {
+    paper: "Your Notes &amp; Thoughts",
+    idea: "Description &amp; Exploration",
+    meeting: "Additional Notes",
+    note: "Content",
+    text: "Text",
+    book: "Reading Notes"
+  };
+  var noteLabel = document.querySelector('label[for="notes"]');
+  if (noteLabel) noteLabel.innerHTML = labels[t] || "Notes";
+  plainMode(t);
+}
+</script>
+
+{% endblock %}

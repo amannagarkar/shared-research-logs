@@ -1,0 +1,10 @@
+{% for e in results %}
+<a class="res" href="/entries?selected={{ e.id }}" title="{{ e.title }}">{{ e.title }}<div class="res-pv" hidden>
+  <div class="pv-head"><span class="badge {{ e.type }}">{{ e.type }}</span>{% if e.type in ('paper','book') and e.status %}<span class="status {{ e.status }}">{{ e.status }}</span>{% endif %}<span class="pv-date mono">{{ (e.updated_at or e.created_at)[:10] }}</span></div>
+  <h2 class="pv-title">{{ e.title }}</h2>
+  {% if e.authors or e.venue %}<p class="pv-meta">{{ e.authors }}{% if e.year %} · {{ e.year }}{% endif %}{% if e.venue %} · {{ e.venue }}{% endif %}</p>{% endif %}
+  <div class="md-content pv-md">{{ e.summary_html|safe if e.summary_html else '<p class="dimtext">No notes yet.</p>'|safe }}</div>
+</div></a>
+{% else %}
+<p class="res-empty">{% if q %}No matches. Enter logs “{{ q }}” as a new note.{% else %}No entries yet.{% endif %}</p>
+{% endfor %}

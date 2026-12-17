@@ -1,0 +1,21 @@
+# Data
+research.db
+research.db-journal
+research.db-wal
+research.db-shm
+
+# Runtime / junk
+phdresearch.log
+__pycache__/
+*.pyc
+.DS_Store
+.fuse_hidden*
+**/.claude/settings.local.json
+backup.log
+static/.thumbs/
+hub.db*
+researchlog.log
+shared_files/
+dist/
+local_config.json
+.venv/

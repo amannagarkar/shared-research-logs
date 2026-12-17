@@ -1,0 +1,21 @@
+    <div class="timer-hero">
+      <div class="t-phase" id="t-phase"><span id="t-phase-label">IDLE</span><span class="t-todo" id="t-todo"></span></div>
+      <div class="t-row">
+        <div class="t-big" id="t-big">52:00</div>
+        <div class="t-btns">
+          <button type="button" id="t-start" onclick="Focus.start()" title="Start (S)" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg></button>
+          <button type="button" id="t-pause" onclick="Focus.pause()" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+          <button type="button" onclick="Focus.reset()" title="Reset (R)" aria-label="Reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L6 6.5 12 12V8a5.5 5.5 0 1 1-5.5 5.5h-3A8.5 8.5 0 1 0 12 5z"/></svg></button>
+        </div>
+      </div>
+      <div class="t-meta">
+      <dl class="t-clock">
+        <dt>Time</dt><dd id="t-now">{{ now.strftime('%H:%M') }}</dd>
+        <dt>Date</dt><dd id="t-date">{{ now.day }} {{ now.strftime('%B') }}</dd>
+      </dl>
+      <div class="t-adjust">
+        <label>Focus <button type="button" onclick="dashAdj('f',-5)">−</button><input id="adj-f" type="number" min="1" max="240" onchange="dashAdjSet()"><button type="button" onclick="dashAdj('f',5)">+</button> min</label>
+        <label>Break <button type="button" onclick="dashAdj('b',-1)">−</button><input id="adj-b" type="number" min="1" max="120" onchange="dashAdjSet()"><button type="button" onclick="dashAdj('b',1)">+</button> min</label>
+      </div>
+      </div>
+    </div>

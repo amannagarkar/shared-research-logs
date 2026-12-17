@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block outer %}
+<style>{% include "_dash_css.html" %}</style>
+<style>
+  /* ── Home: bento grid. Three columns of tiles; every tile shows live data and scrolls inside itself. ── */
+  .dash.home { height: 100vh; display: grid; gap: 12px; padding: 14px 16px 76px;
+               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+               grid-template-rows: auto minmax(0, 1fr); }
+  .home .b-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .home .brand-line { margin: 0; white-space: nowrap; }
+  .home .search-bar { flex: 1; margin: 0; min-width: 0; }
+  .home .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+  .tile { border: 2px solid var(--black); background: var(--white); padding: 12px 14px; min-width: 0; min-height: 0; display: flex; flex-direction: column; flex-shrink: 0; }
+  .tile.grow { flex: 1 1 0; }
+  .th { display: flex; align-items: baseline; gap: 10px; border-bottom: 2px solid var(--black); padding-bottom: 5px; margin: 0 0 8px; flex-shrink: 0; }
+  .th .section-title { border: none !important; margin: 0; padding: 0; flex: 1; }
+  .th a, .th .note { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dimtext); text-decoration: none; white-space: nowrap; }
+  .th a:hover { color: var(--black); }
+  /* Lists scroll inside their tile, with a thin visible bar so you can tell there is more */
+  .scroll, .home .today { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; padding-right: 6px; overscroll-behavior: contain; }
+  .scroll::-webkit-scrollbar, .home .today::-webkit-scrollbar { display: block; width: 6px; }
+  .scroll::-webkit-scrollbar-thumb, .home .today::-webkit-scrollbar-thumb { background: var(--faint); }
+  .scroll::-webkit-scrollbar-track, .home .today::-webkit-scrollbar-track { background: transparent; }
+
+  /* Timer tile */
+  .home .b-timer { padding-top: 10px; }
+  .home .t-row { margin: 4px 0 10px; }
+
+  /* To-do tile: open to-dos on top, finished ones fill whatever space is left */
+  .home .b-todo { padding-left: 20px; }
+  .home .today { margin-top: 0; flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .home .today > ul:last-child, .home #rest-wrap.collapsed { margin-bottom: 0; }
+  .done-lately { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .done-lately li { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--grey); color: var(--dimtext); list-style: none; }
+  .done-lately li .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: line-through; }
+  .done-lately li .m { font-family: monospace; font-size: 12px; }
+  .done-lately .tick { color: var(--green); font-weight: 700; }
+
+  /* Stat tiles */
+  .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; flex-shrink: 0; }
+  .stat { text-decoration: none; color: var(--black); gap: 6px; padding: 10px 12px; }
+  a.stat:hover, a.item:hover, a.wd:hover { background: var(--hl); }
+  .s-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dimtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s-val { font-family: var(--timer-font, monospace); font-weight: 700; font-size: clamp(22px, 2.2vw, 32px); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .s-val small { font-family: var(--pixel, inherit); font-weight: 400; font-size: .42em; margin: 0 .4em 0 .15em; text-transform: uppercase; }
+  .s-sub { font-size: 12px; color: var(--dimtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Week strip */
+  .week7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .wd { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 2px 6px; border: 1px solid var(--grey); text-decoration: none; color: var(--black); }
+  .wd .dow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dimtext); }
+  .wd .dnum { font-size: 17px; font-weight: 700; line-height: 1; }
+  .wd .cnt { font-family: monospace; font-size: 12px; color: var(--dimtext); min-height: 15px; }
+  .wd .prog { width: 78%; height: 4px; background: var(--grey); }
+  .wd .prog i { display: block; height: 100%; background: var(--green); }
+  .wd.today { border: 2px solid var(--line, var(--black)); background: var(--hl); }
+  .wd.past:not(.has) { opacity: .55; }
+  .wd .cnt.left { color: var(--black); font-weight: 700; }
+
+  /* Focus bars (7 days) + activity heat map */
+  .twin { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: stretch; }
+  .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-auto-columns: 1fr; gap: 2px; }
+  .heat i { display: block; aspect-ratio: 1; min-width: 0; background: var(--grey); opacity: .55; }
+  .heat i.l1 { background: var(--line, var(--black)); opacity: .35; }
+  .heat i.l2 { background: var(--line, var(--black)); opacity: .55; }
+  .heat i.l3 { background: var(--line, var(--black)); opacity: .8; }
+  .heat i.l4 { background: var(--black); opacity: 1; }
+  .heat i.fut { visibility: hidden; }
+  .heat-months { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; font-size: 12px; color: var(--dimtext); margin-top: 3px; text-transform: uppercase; letter-spacing: .04em; height: 15px; }
+  .heat-months span { overflow: visible; white-space: nowrap; min-width: 0; width: 0; }
+  .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end; min-height: 60px; flex: 1; }
+  .bars .bar { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 3px; }
+  .bars .bar i { display: block; background: var(--black); min-height: 2px; opacity: .85; }
+  .bars .bar.zero i { opacity: .25; }
+  .bars .bar.now i { background: var(--line, var(--black)); opacity: 1; }
+  .bars .bar span { font-size: 12px; line-height: 1; text-align: center; color: var(--dimtext); }
+  .bars .bar.now span { color: var(--black); font-weight: 700; }
+  .cap { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dimtext); font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; overflow: hidden; }
+  .cap b { color: var(--black); font-weight: 700; }
+  .cap span:last-child:not(:first-child) { font-weight: 400; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Recent items */
+  .item { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--grey); text-decoration: none; color: var(--black); }
+  .item .badge { text-align: center; font-size: 12px; padding: 1px 4px; }
+  .item .it { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .m { font-family: monospace; font-size: 12px; color: var(--dimtext); white-space: nowrap; }
+  .item .sn { grid-column: 2 / -1; font-size: 12px; color: var(--dimtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Shared with co-author */
+  .sh-tab.on { color: var(--black) !important; text-decoration: underline !important; }
+  .sh-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--grey); font-size: 13px; }
+  .sh-row input[type=checkbox] { width: 16px; height: 16px; flex-shrink: 0; }
+  .sh-row .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .sh-row.done .tt { text-decoration: line-through; color: var(--dimtext); }
+  .sh-row .who { font-size: 12px; color: var(--dimtext); white-space: nowrap; }
+  .sh-row button { background: none; border: none; color: var(--dimtext); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 4px; }
+  .sh-row button:hover { color: var(--red); }
+  .sh-empty { font-size: 13px; color: var(--dimtext); padding: 6px 0; }
+  .sh-add { flex-shrink: 0; margin-top: 6px; }
+  .sh-add input { width: 100%; border: 1px solid var(--grey); background: var(--white); color: var(--black); font: inherit; font-size: 13px; padding: 5px 8px; outline: none; }
+  .sh-add input:focus { border-color: var(--black); }
+  #sh-sync.bad { color: var(--red); }
+  .sh-up { display: block; border: 1px dashed var(--grey); padding: 5px 8px; font-size: 13px; color: var(--dimtext); cursor: pointer; text-align: center; }
+  .sh-up:hover { border-color: var(--black); color: var(--black); }
+  .sh-up[hidden] { display: none; }
+  .sh-row a.tt { color: var(--black); }
+  #sh-note { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+  #sh-note[hidden] { display: none; }
+  #sh-note .box { width: min(720px, 92vw); height: min(560px, 84vh); background: var(--white); border: 2px solid var(--black); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  #sh-note input, #sh-note textarea { border: 1px solid var(--grey); background: var(--white); color: var(--black); font: inherit; padding: 8px 10px; outline: none; }
+  #sh-note input { font-size: 16px; font-weight: 700; }
+  #sh-note textarea { flex: 1; resize: none; font-size: 14px; line-height: 1.5; }
+  #sh-note .row { display: flex; gap: 10px; align-items: center; }
+  #sh-note .row .note { flex: 1; font-size: 12px; color: var(--dimtext); }
+
+  /* Latest note preview and meetings */
+  .lt-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  .lt-md { font-size: 13px; }
+  .lt-md img { max-width: 100%; max-height: 180px; display: block; margin: 6px 0; }
+  .lt-md h1, .lt-md h2, .lt-md h3 { font-size: 13px; margin: 8px 0 4px; }
+  .mt { display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--grey); text-decoration: none; color: var(--black); }
+  .mt:last-child { border-bottom: none; }
+  .mt .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mt .m { font-family: monospace; font-size: 12px; color: var(--dimtext); white-space: nowrap; }
+  .mt .open { font-size: 12px; color: var(--orange); white-space: nowrap; font-weight: 700; }
+  .mt:hover .tt { text-decoration: underline; }
+
+  /* Library tile: types, weekly update, reading, tags */
+  .lib { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 18px; align-content: start; }
+  .trow { display: grid; grid-template-columns: 62px minmax(0, 1fr) 24px; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; text-decoration: none; color: var(--dimtext); text-transform: uppercase; letter-spacing: .04em; }
+  .trow .tbar { height: 8px; background: var(--grey); }
+  .trow .tbar i { display: block; height: 100%; background: currentColor; }
+  .trow .n { font-family: monospace; text-align: right; color: var(--black); }
+  .trow:hover { color: var(--black); }
+  .tagcloud { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tagcloud .tag { font-size: 12px; }
+  .tagcloud .tag b { font-weight: 400; color: var(--dimtext); margin-left: 4px; }
+  .rd { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 3px 0; text-decoration: none; color: var(--black); }
+  .rd .status { font-size: 12px; padding: 0 4px; flex-shrink: 0; }
+  .rd span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rd:hover span:last-child { text-decoration: underline; }
+  .upd { font-size: 13px; line-height: 1.5; }
+  .upd a { color: var(--black); }
+  .upd .late { color: var(--red); font-weight: 700; }
+
+  @media (max-width: 1100px) {
+    html, body { overflow: auto; height: auto; }
+    .dash.home { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; }
+    .home .b-head { flex-direction: column; align-items: stretch; gap: 8px; }
+    .tile.grow { flex: none; max-height: 70vh; }
+    .home .today { flex: none; }
+  }
+</style>
+
+{% macro mins(m) %}{% if m >= 60 %}{{ m // 60 }}<small>h</small>{% endif %}{{ m % 60 }}<small>m</small>{% endmacro %}
+<div class="dash home">
+  <header class="b-head">
+    <div class="brand-line">PHD RESEARCH&nbsp;<span>/ HOME</span></div>
+    <div class="search-bar">
+      <form class="hero-search" action="/entries" method="get">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="M10.5 10.5 15 15"/></svg>
+        <input name="q" placeholder="Search, then Enter" autocomplete="off" spellcheck="false" data-hero-search>
+      </form>
+      <a class="grid-btn" href="/entries" title="All entries (E)" aria-label="All entries">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="6" height="6"/><rect x="9" y="1" width="6" height="6"/><rect x="1" y="9" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/></svg>
+        <kbd>E</kbd>
+      </a>
+    </div>
+  </header>
+
+  <!-- Column 1: timer, recent items -->
+  <div class="col">
+    <div class="tile b-timer">
+{% include "_timer.html" %}
+    </div>
+    <div class="tile grow">
+      <div class="th"><h2 class="section-title">Recent items</h2><a href="/log">+ New</a><a href="/entries">All {{ stats.entries }} →</a></div>
+      <div class="scroll">
+        {% for e in recent %}<a class="item" href="/entries?selected={{ e.id }}" title="{{ e.title }}">
+          <span class="badge {{ e.type }}">{{ e.type }}</span><span class="it">{{ e.title }}</span><span class="m">{{ e.day[5:] }}</span>
+          {% if e.snip %}<span class="sn">{{ e.snip }}</span>{% endif %}
+        </a>{% else %}<p class="s-sub">No entries yet. Press N to log one.</p>{% endfor %}
+      </div>
+    </div>
+    {% if latest %}
+    <div class="tile grow">
+      <div class="th"><h2 class="section-title">Latest note</h2><span class="note">{{ latest.day[5:] }}</span><a href="/entries?selected={{ latest.id }}">Open →</a></div>
+      <div class="scroll">
+        <p class="lt-title">{{ latest.title }}</p>
+        <div class="md-content lt-md">{{ latest.html|safe if latest.html else '<p class="s-sub">No notes yet.</p>'|safe }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Column 2: to-dos -->
+  <div class="col">
+    <div class="tile grow b-todo">
+{% include "_today.html" %}
+    </div>
+    <div class="tile grow" id="shared-tile">
+      <div class="th"><h2 class="section-title">Shared</h2><span class="note" id="sh-sync" title="">…</span>
+        <a href="#" id="sh-tab-todo" class="sh-tab on" onclick="return shTab('todo')">To-dos</a><a href="#" id="sh-tab-note" class="sh-tab" onclick="return shTab('note')">Notes</a><a href="#" id="sh-tab-doc" class="sh-tab" onclick="return shTab('doc')">Docs</a>
+        <a href="/shared/export.txt" title="Save shared to-dos and notes as a .txt file" data-no-nav download>.txt</a></div>
+      <div class="scroll" id="sh-list"></div>
+      <form class="sh-add" onsubmit="return shAdd(event)"><input id="sh-new" type="text" autocomplete="off" placeholder="Add a shared to-do…" aria-label="Add a shared item">
+        <label class="sh-up" id="sh-up" hidden><input type="file" id="sh-file" multiple onchange="shUpload(this)" hidden><span>+ Share a document (up to 50 MB)</span></label></form>
+    </div>
+    <div class="tile grow">
+      <div class="done-lately">
+        <div class="th"><h2 class="section-title">Done lately</h2><span class="note">{{ stats.done_today }} today · {{ stats.done_week }} this week</span><a href="/todos?filter=done">All →</a></div>
+        <ul class="scroll">
+          {% for t in done_recent %}<li><span class="tick">✓</span><span class="tt" title="{{ t.title }}">{{ t.title }}</span><span class="m">{{ t.day }}</span></li>
+          {% else %}<li>Nothing finished yet.</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% if meetings %}
+    <div class="tile">
+      <div class="th"><h2 class="section-title">Meetings</h2><a href="/log?type=meeting">+ New</a><a href="/entries?type=meeting">All →</a></div>
+      {% for m in meetings[:3] %}<a class="mt" href="/entries?selected={{ m.id }}" title="{{ m.title }}"><span class="m">{{ m.day[5:] }}</span><span class="tt">{{ m.title }}</span>{% if m.open %}<span class="open">{{ m.open }} open</span>{% elif m.closed %}<span class="m">all done</span>{% endif %}</a>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Column 3: numbers, week, activity, library -->
+  <div class="col">
+    <div class="stat-row">
+      <div class="tile stat" title="Focus time today"><span class="s-label">Focus</span><span class="s-val">{{ mins(stats.focus_today) }}</span><span class="s-sub">today</span></div>
+      <a class="tile stat" href="/todos?filter=today" title="Open to-dos due today or earlier"><span class="s-label">Open</span><span class="s-val">{{ stats.open }}</span><span class="s-sub">to-dos</span></a>
+      <a class="tile stat" href="/todos?filter=done" title="To-dos finished since Monday"><span class="s-label">Done</span><span class="s-val">{{ stats.done_week }}</span><span class="s-sub">this week</span></a>
+      <div class="tile stat" title="Days in a row with focus time"><span class="s-label">Streak</span><span class="s-val">{{ stats.streak }}<small>d</small></span><span class="s-sub">focus days</span></div>
+    </div>
+
+    <div class="tile">
+      <div class="th"><h2 class="section-title">This week</h2><a href="/calendar">Calendar →</a></div>
+      <div class="week7">
+        {% for d in week %}<a class="wd {{ 'today' if d.today }} {{ 'past' if d.past }} {{ 'has' if d.total or d.entries }}" href="/calendar" title="{{ d.date }}: {{ d.done }}/{{ d.total }} to-dos done{% if d.entries %}, {{ d.entries }} entries logged{% endif %}">
+          <span class="dow">{{ d.dow }}</span><span class="dnum">{{ d.day }}</span>
+          <span class="cnt {{ 'left' if d.total > d.done }}">{% if d.total %}{{ d.done }}/{{ d.total }}{% else %}·{% endif %}</span>
+          <span class="prog"><i style="width: {{ (100 * d.done // d.total) if d.total else 0 }}%"></i></span>
+        </a>{% endfor %}
+      </div>
+    </div>
+
+    <div class="tile">
+      <div class="twin">
+        <div>
+          <div class="cap" title="To-dos finished, entries logged and focus sessions per day"><span>Activity</span><span><b>{{ heat_total }}</b> in {{ heat|length }} wk</span></div>
+          <div class="heat" aria-hidden="true">
+            {% for w in heat %}{% for d in w.days %}<i class="l{{ d.lvl }}{{ ' fut' if d.future }}" title="{{ d.date }}: {{ d.n }}"></i>{% endfor %}{% endfor %}
+          </div>
+          <div class="heat-months" aria-hidden="true">{% for w in heat %}<span>{{ w.month }}</span>{% endfor %}</div>
+        </div>
+        <div style="display:flex; flex-direction:column;">
+          <div class="cap"><span>Focus 7d</span><b>{{ stats.focus_week // 60 }}h {{ stats.focus_week % 60 }}m</b></div>
+          <div class="bars" aria-hidden="true">
+            {% for d in stats.days %}<div class="bar {{ 'now' if loop.last }} {{ 'zero' if not d.min }}" title="{{ d.date }}: {{ d.min }} min"><i style="height: {{ d.pct }}%"></i><span>{{ d.label }}</span></div>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tile grow">
+      <div class="scroll lib">
+        <div>
+          <div class="cap"><span>Entries by type</span><b>{{ stats.entries }}</b></div>
+          {% for x in types %}<a class="trow" href="/entries?type={{ x.type }}"><span>{{ x.type }}</span><span class="tbar"><i style="width: {{ x.pct }}%"></i></span><span class="n">{{ x.n }}</span></a>{% endfor %}
+        </div>
+        <div>
+          <div class="cap"><span>Weekly update</span></div>
+          <p class="upd">{% if last_update %}Last: <a href="/entries?selected={{ last_update.id }}">{{ last_update.day }}</a><br><span class="{{ 'late' if last_update.days > 9 }}">{{ last_update.days }} days ago</span> · <a href="/log?type=update&amp;draft=1">draft one ✦</a>{% else %}None yet · <a href="/log?type=update&amp;draft=1">draft one ✦</a>{% endif %}</p>
+        </div>
+        <div>
+          <div class="cap"><span>Reading</span><a href="/entries?type=paper" style="color:inherit;text-decoration:none">All →</a></div>
+          {% for p in papers %}<a class="rd" href="/entries?selected={{ p.id }}" title="{{ p.title }}"><span class="status {{ p.status }}">{{ p.status or p.type }}</span><span>{{ p.title }}</span></a>{% else %}<p class="s-sub">No papers or books logged.</p>{% endfor %}
+        </div>
+        <div>
+          <div class="cap"><span>Top tags</span></div>
+          <div class="tagcloud">{% for name, n in tags %}<a class="tag" href="/entries?tag={{ name }}">{{ name }}<b>{{ n }}</b></a>{% endfor %}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="sh-note" hidden onclick="if(event.target===this)shNoteClose()">
+  <div class="box">
+    <input id="sh-note-title" type="text" placeholder="Title" aria-label="Shared note title">
+    <textarea id="sh-note-body" placeholder="Shared note. Your co-author sees this." aria-label="Shared note text"></textarea>
+    <div class="row"><span class="note" id="sh-note-meta"></span>
+      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="shNoteClose()">Cancel</button>
+      <button type="button" class="btn" style="font-size:12px;padding:5px 14px" onclick="shNoteSave()">Save</button></div>
+  </div>
+</div>
+{% include "_dash_js.html" %}
+<script>
+(function(){
+  var items = [], tab = 'todo', editing = null;
+  function esc(s){ var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function api(method, url, body){ return fetch(url, {method: method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined}).then(function(r){ return r.json(); }); }
+  function render(){
+    var box = document.getElementById('sh-list'); if (!box) return;
+    var rows = items.filter(function(i){ return i.kind === tab; });
+    if (tab === 'note') rows.sort(function(a, b){ return a.updated_at < b.updated_at ? 1 : -1; });
+    box.innerHTML = rows.map(function(i){
+      var who = esc(i.kind === 'note' ? (i.edited_by || i.author) : i.author);
+      var name = i.kind !== 'doc' ? '<span class="tt" title="' + esc(i.title) + '">' + esc(i.title || 'Untitled') + '</span>'
+        : i.local ? '<a class="tt" href="/shared/file/' + i.uid + '" download title="Open ' + esc(i.title) + '">' + esc(i.title) + '</a>'
+        : '<span class="tt" style="cursor:default;color:var(--dimtext)" title="Not downloaded yet. It arrives on the next sync.">' + esc(i.title) + ' (arriving…)</span>';
+      return '<div class="sh-row' + (i.done ? ' done' : '') + '" data-uid="' + i.uid + '">' +
+        (tab === 'todo' ? '<input type="checkbox" ' + (i.done ? 'checked' : '') + ' aria-label="Done">' : '') + name +
+        (tab === 'doc' ? '<span class="who">' + size(i.body) + '</span>' : '') +
+        (tab === 'note' ? '<span class="who">' + esc((i.updated_at || '').slice(5, 10)) + '</span>' : '') +
+        (who ? '<span class="who">' + who + '</span>' : '') + '<button type="button" title="Delete" aria-label="Delete">×</button></div>';
+    }).join('') || '<p class="sh-empty">' + (tab === 'todo' ? 'No shared to-dos yet.' : tab === 'note' ? 'No shared notes yet.' : 'No shared documents yet.') + '</p>';
+    document.getElementById('sh-tab-doc').classList.toggle('on', tab === 'doc');
+    document.getElementById('sh-new').hidden = tab === 'doc'; document.getElementById('sh-up').hidden = tab !== 'doc';
+    document.getElementById('sh-tab-todo').classList.toggle('on', tab === 'todo');
+    document.getElementById('sh-tab-note').classList.toggle('on', tab === 'note');
+    document.getElementById('sh-new').placeholder = tab === 'todo' ? 'Add a shared to-do…' : 'New shared note title, then Enter…';
+  }
+  function size(n){ n = +n || 0; return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  window.shUpload = function(inp){
+    var files = Array.prototype.slice.call(inp.files), el = document.getElementById('sh-sync');
+    (function next(){
+      var f = files.shift(); if (!f) { inp.value = ''; return load(); }
+      if (f.size > 50 * 1048576) { alert(f.name + ' is over 50 MB.'); return next(); }
+      el.textContent = 'Adding ' + f.name + '…';
+      var fd = new FormData(); fd.append('file', f);
+      fetch('/api/shared/doc', {method: 'POST', body: fd}).then(function(r){ return r.json(); }).then(function(r){ if (r.error) alert(r.error); next(); }).catch(function(){ alert('Could not add ' + f.name); next(); });
+    })();
+  };
+  function status(d){
+    var el = document.getElementById('sh-sync'); if (!el) return;
+    var s = d.sync || {};
+    el.textContent = !d.hub ? 'This computer only' : s.ok ? 'Synced ' + (s.when || '') : s.ok === false ? 'Offline' : 'Not synced yet';
+    el.title = s.msg || ''; el.classList.toggle('bad', s.ok === false);
+  }
+  function load(sync){ return api('GET', '/api/shared' + (sync ? '?sync=1' : '')).then(function(d){ items = d.items || []; status(d); if (!editing) render(); }).catch(function(){}); }
+  window.shTab = function(t){ tab = t; render(); return false; };
+  window.shAdd = function(e){
+    e.preventDefault();
+    var inp = document.getElementById('sh-new'), v = inp.value.trim(); if (!v) return false;
+    inp.value = '';
+    api('POST', '/api/shared', {kind: tab, title: v}).then(function(r){ return load().then(function(){ if (tab === 'note' && r.uid) openNote(r.uid); }); });
+    return false;
+  };
+  function find(uid){ return items.filter(function(i){ return i.uid === uid; })[0]; }
+  function openNote(uid){
+    var i = find(uid); if (!i) return;
+    editing = uid;
+    document.getElementById('sh-note-title').value = i.title || '';
+    document.getElementById('sh-note-body').value = i.body || '';
+    document.getElementById('sh-note-meta').textContent = 'Started by ' + (i.author || '?') + ' · last edit ' + (i.edited_by || '?') + ' ' + (i.updated_at || '').slice(0, 16).replace('T', ' ') + ' UTC';
+    document.getElementById('sh-note').hidden = false;
+    document.getElementById('sh-note-body').focus();
+  }
+  window.shNoteClose = function(){ editing = null; document.getElementById('sh-note').hidden = true; render(); };
+  window.shNoteSave = function(){
+    if (!editing) return;
+    api('POST', '/api/shared/' + editing, {title: document.getElementById('sh-note-title').value, body: document.getElementById('sh-note-body').value}).then(function(){ shNoteClose(); load(); });
+  };
+  document.getElementById('sh-note').addEventListener('keydown', function(e){
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); shNoteSave(); }
+    e.stopPropagation();
+  });
+  document.getElementById('sh-list').addEventListener('click', function(e){
+    var row = e.target.closest('.sh-row'); if (!row) return;
+    var uid = row.dataset.uid, i = find(uid); if (!i) return;
+    if (e.target.tagName === 'BUTTON') { if (confirm('Delete "' + (i.title || 'Untitled') + '" for both of you?')) api('DELETE', '/api/shared/' + uid).then(function(){ load(); }); }
+    else if (e.target.type === 'checkbox') api('POST', '/api/shared/' + uid, {done: e.target.checked}).then(function(){ load(); });
+    else if (i.kind === 'doc') return;
+    else if (i.kind === 'note') openNote(uid);
+    else { var t = prompt('Edit shared to-do', i.title); if (t !== null && t.trim()) api('POST', '/api/shared/' + uid, {title: t.trim()}).then(function(){ load(); }); }
+  });
+  load();
+  // The centre sync button (and its every-minute auto-sync) talks to the hub; this tile just redraws afterwards.
+  if (window._shOnSync) document.removeEventListener('shared-synced', window._shOnSync);
+  window._shOnSync = function(e){ if (!document.getElementById('sh-list')) return; items = (e.detail && e.detail.items) || items; status(e.detail || {}); if (!editing) render(); };
+  document.addEventListener('shared-synced', window._shOnSync);
+})();
+</script>
+{% endblock %}

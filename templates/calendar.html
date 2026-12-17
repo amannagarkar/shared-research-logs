@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block title %}Calendar{% endblock %}
+
+{% block outer %}
+<style>
+  .cal-wrap { max-width: 1280px; margin: 0 auto; }
+  .cal-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid var(--black); padding-bottom: 10px; margin-bottom: 18px; }
+  .cal-top h1 { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; flex: 1; min-width: 200px; }
+  .seg { display: flex; border: 2px solid var(--black); }
+  .seg a { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--dimtext); padding: 5px 14px; border-right: 1px solid var(--black); }
+  .seg a:last-child { border-right: none; }
+  .seg a.on { background: var(--black); color: var(--white); }
+  .seg a:not(.on):hover { color: var(--black); }
+  .navbtn { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: var(--black); border: 1px solid var(--grey); padding: 5px 10px; background: var(--white); cursor: pointer; font-family: inherit; }
+  .navbtn:hover { border-color: var(--black); }
+
+  .sync[hidden] { display: none; }
+  .sync { border: 1px solid var(--grey); padding: 14px 16px; margin-bottom: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: 13px; }
+  .sync h3 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+  .sync p { color: var(--dimtext); margin-bottom: 8px; }
+  .sync code { font-size: 12px; background: var(--soft); border: 1px solid var(--grey); padding: 2px 5px; word-break: break-all; }
+  .sync textarea { width: 100%; min-height: 56px; border: 1px solid var(--black); font: inherit; font-size: 12px; padding: 6px 8px; outline: none; resize: vertical; }
+
+  /* Pills shared by week + month */
+  .pill { display: block; font-size: 12px; font-weight: 700; letter-spacing: .03em; padding: 1px 5px; margin-bottom: 2px; color: var(--pill-text); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill.paper { background: var(--blue); } .pill.idea { background: var(--green); } .pill.note { background: var(--grey2); }
+  .pill.meeting { background: var(--orange); } .pill.book { background: var(--purple); } .pill.update { background: var(--pink); }
+  .due { display: block; font-size:12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--red); border: 1px solid var(--red); padding: 1px 4px; margin-bottom: 2px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev { display: block; font-size: 12px; padding: 1px 0 1px 6px; border-left: 2px solid var(--grey2); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev b { font-weight: 400; color: var(--dimtext); font-family: monospace; font-size: 12px; margin-right: 4px; }
+  .ptask { display: block; font-size: 12px; font-weight: 700; padding: 1px 5px; margin-bottom: 2px; background: var(--soft); border-left: 3px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; color: var(--black); }
+
+  /* Week view */
+  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-left: 1px solid var(--black); border-top: 1px solid var(--black); }
+  .wday { border-right: 1px solid var(--black); border-bottom: 1px solid var(--black); min-height: calc(100vh - 170px); display: flex; flex-direction: column; min-width: 0; }
+  .wday.today { background: var(--hl); }
+  .wday.weekend { background: var(--soft); }
+  .wday.today.weekend { background: var(--hl); }
+  .whead { padding: 8px 8px 6px; border-bottom: 1px solid var(--grey); display: flex; justify-content: space-between; align-items: baseline; }
+  .whead .dn { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dimtext); }
+  .whead .dd { font-size: 20px; font-weight: 700; }
+  .wday.today .whead .dd { background: var(--black); color: var(--white); padding: 0 6px; }
+  .wbody { padding: 6px 8px; flex: 1; }
+  .wtodos { padding: 6px 8px 8px; border-bottom: 1px solid var(--grey); }
+  .wtodos h4 { font-size:12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dimtext); margin-bottom: 4px; }
+  .td { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; padding: 2px 0; }
+  .td input { margin-top: 1px; width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+  .td span { flex: 1; word-break: break-word; }
+  .td.done span { text-decoration: line-through; color: var(--dimtext); }
+  .td.done { opacity: .6; }   /* finished items step back so open ones stand out */
+  .td.done:hover, .td.done:focus-within { opacity: 1; }
+  .td.high span { font-weight: 700; }
+  .td button { visibility: hidden; background: none; border: none; color: var(--dimtext); cursor: pointer; }
+  .td button:not(.cat) { font-size: 15px; line-height: 1; min-width: 22px; min-height: 22px; padding: 0 3px; margin-top: -2px; }
+  .td:hover button { visibility: visible; }
+  .td button:hover { color: var(--red); }
+  .tlist { min-height: 16px; }
+  .td .carry { font-style: normal; color: var(--grey2); font-size: 12px; }
+  .td { position: relative; }
+  .td .grip { position: absolute; left: -9px; top: 2px; padding: 0; }
+  .td { flex-wrap: wrap; }
+  .td .tt { cursor: pointer; }
+  .td .tnotes { flex-basis: 100%; width: 100%; margin-left: 0; }
+  .td .cat { margin-top: 4px; }
+  .tadd { width: 100%; border: none; border-bottom: 1px solid var(--grey); font: inherit; font-size: 12px; padding: 3px 0; outline: none; background: transparent; margin-top: 3px; }
+  .tadd:focus { border-color: var(--black); }
+  .tadd::placeholder { color: var(--faint); }
+
+  /* Month view */
+  .mhead, .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .mhead div { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dimtext); text-align: center; padding: 5px 0; border-bottom: 2px solid var(--black); }
+  .month { border-left: 1px solid var(--black); }
+  .mcell { border-right: 1px solid var(--black); border-bottom: 1px solid var(--black); min-height: 112px; padding: 5px 6px; min-width: 0; text-decoration: none; color: inherit; display: block; }
+  .mcell:hover { background: var(--soft); }
+  .mcell.other { background: var(--soft); color: var(--dimtext); }
+  .mcell.today { background: var(--hl); }
+  .mcell .num { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .mcell.today .num span:first-child { background: var(--black); color: var(--white); padding: 0 5px; }
+  .mcell .tc { font-size:12px; font-weight: 700; color: var(--dimtext); letter-spacing: .04em; }
+
+  /* Plan (Gantt) */
+  .padd { display: flex; gap: 0; border: 2px solid var(--black); margin-bottom: 14px; flex-wrap: wrap; }
+  .padd input, .padd select { border: none; border-right: 1px solid var(--black); font: inherit; font-size: 13px; padding: 7px 9px; outline: none; background: var(--white); border-radius: 0; -webkit-appearance: none; appearance: none; }
+  .padd input[name=title] { flex: 1; min-width: 200px; }
+  .padd input[name=sprint] { width: 130px; }
+  .padd input[type=date] { width: 140px; }
+  .padd button { border: none; background: var(--black); color: var(--white); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 0 16px; cursor: pointer; }
+  .gantt { border: 1px solid var(--black); overflow-x: auto; user-select: none; }
+  .grow { display: grid; grid-template-columns: 240px repeat({{ days|length }}, minmax(18px, 1fr)); min-width: calc(240px + {{ days|length }} * 18px); position: relative; }
+  .grow > .gname { grid-column: 1; border-right: 2px solid var(--black); padding: 5px 8px; font-size: 13px; display: flex; align-items: center; gap: 6px; background: var(--white); position: sticky; left: 0; z-index: 2; min-width: 0; }
+  .grow .gcell { border-bottom: 1px solid var(--soft); border-right: 1px solid var(--soft); }
+  .grow .gcell.we { background: var(--soft); }
+  .grow .gcell.mon { border-left: 1px solid var(--grey); }
+  .grow .gcell.td0 { background: var(--hl); }
+  .ghead .gname { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dimtext); border-bottom: 2px solid var(--black); }
+  .ghead .gcell { font-size:12px; text-align: center; padding: 3px 0; border-bottom: 2px solid var(--black); color: var(--dimtext); white-space: nowrap; overflow: visible; }
+  .ghead .gcell.mon { color: var(--black); font-weight: 700; text-align: left; padding-left: 3px; position: relative; z-index: 1; }
+  .gsprint .gname { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; background: var(--soft); }
+  .gsprint .gfill { grid-column: 2 / -1; background: var(--soft); border-bottom: 1px solid var(--grey); }
+  .gtask .gname .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; outline: none; }
+  .gtask .gname .t:focus { white-space: normal; border-bottom: 1px solid var(--black); }
+  .gtask .gname .pct { width: 34px; border: none; border-bottom: 1px solid var(--grey); font: inherit; font-size: 12px; text-align: right; outline: none; color: var(--dimtext); -moz-appearance: textfield; }
+  .gtask .gname .pct::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .gtask .gname .x { visibility: hidden; background: none; border: none; color: var(--dimtext); cursor: pointer; }
+  .gtask:hover .gname .x { visibility: visible; }
+  .gtask .gname .x:hover { color: var(--red); }
+  .gtask .gname .sw { width: 10px; height: 10px; flex-shrink: 0; cursor: pointer; border: none; }
+  .bar { grid-row: 1; align-self: center; height: 22px; position: relative; z-index: 1; cursor: grab; display: flex; align-items: center; overflow: hidden; color: var(--pill-text); font-size: 12px; font-weight: 700; padding: 0 8px; white-space: nowrap; margin: 0 1px; }
+  .bar:active { cursor: grabbing; }
+  .bar .prog { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(0,0,0,.22); pointer-events: none; }
+  .bar .lbl { position: relative; pointer-events: none; overflow: hidden; text-overflow: ellipsis; }
+  .bar .h { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+  .bar .h.l { left: 0; } .bar .h.r { right: 0; }
+  .bar.cut-l { margin-left: 0; clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%); }
+  .bar.cut-r { margin-right: 0; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%); }
+  .bar.dragging { opacity: .75; z-index: 3; }
+  .gtoday { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); z-index: 1; pointer-events: none; }
+  .gempty { padding: 30px; text-align: center; color: var(--dimtext); font-size: 13px; }
+  .c-blue{background:var(--blue)} .c-green{background:var(--green)} .c-orange{background:var(--orange)} .c-purple{background:var(--purple)}
+  .c-pink{background:var(--pink)} .c-teal{background:var(--teal)} .c-red{background:var(--red)} .c-grey2{background:var(--grey2)}
+  .bl-blue{border-color:var(--blue)} .bl-green{border-color:var(--green)} .bl-orange{border-color:var(--orange)} .bl-purple{border-color:var(--purple)}
+  .bl-pink{border-color:var(--pink)} .bl-teal{border-color:var(--teal)} .bl-red{border-color:var(--red)} .bl-grey2{border-color:var(--grey2)}
+
+  @media (max-width: 800px) { .week { grid-template-columns: 1fr; } .wday { min-height: 0; } .sync { grid-template-columns: 1fr; } }
+</style>
+
+<div class="cal-wrap">
+  <div class="cal-top">
+    <h1>{{ title }}</h1>
+    <div class="seg">
+      <a href="/calendar?view=week&d={{ anchor.isoformat() }}" class="{{ 'on' if view == 'week' }}">Week</a>
+      <a href="/calendar?view=month&d={{ anchor.isoformat() }}" class="{{ 'on' if view == 'month' }}">Month</a>
+      <a href="/calendar?view=plan&d={{ anchor.isoformat() }}" class="{{ 'on' if view == 'plan' }}">Plan</a>
+    </div>
+    <a class="navbtn" href="/calendar?view={{ view }}&d={{ prev_d }}" title="Previous">←</a>
+    <a class="navbtn" href="/calendar?view={{ view }}">Today</a>
+    <a class="navbtn" href="/calendar?view={{ view }}&d={{ next_d }}" title="Next">→</a>
+    <button class="navbtn" type="button" onclick="var s=document.getElementById('sync');s.hidden=!s.hidden">Sync</button>
+  </div>
+
+  <div class="sync" id="sync" hidden>
+    <div>
+      <h3>Dashboard → Apple Calendar</h3>
+      <p>Subscribe once and your todos, deadlines, meetings and plan tasks show up in Calendar.app (it refreshes every 15 min).</p>
+      <p><a class="btn" style="font-size:12px;padding:5px 12px" href="{{ feed_url.replace('http://','webcal://').replace('https://','webcal://') }}" data-no-instant>Add to Apple Calendar</a></p>
+      <p>Or in Calendar: File → New Calendar Subscription → <code>{{ feed_url }}</code></p>
+    </div>
+    <div>
+      <h3>Apple Calendar → Dashboard</h3>
+      {% if ics_supported %}
+      <p>Paste one calendar link per line. In Calendar.app, right-click an iCloud calendar → Share Calendar → tick “Public Calendar” → copy the <code>webcal://</code> link.</p>
+      <form method="POST" action="/settings/calendars">
+        <textarea name="ics_urls" placeholder="webcal://p01-caldav.icloud.com/published/2/…">{{ ics_urls }}</textarea>
+        <button class="btn" style="font-size:12px;padding:5px 12px;margin-top:6px" type="submit">Save</button>
+      </form>
+      {% else %}
+      <p>Needs the <code>icalendar</code> and <code>recurring-ical-events</code> Python packages.</p>
+      {% endif %}
+    </div>
+  </div>
+
+{% if view == 'week' %}
+  <div class="week">
+    {% for d in days %}
+    {% set ds = d.isoformat() %}
+    <div class="wday {{ 'today' if d == today }} {{ 'weekend' if d.weekday() >= 5 }}">
+      <div class="whead"><span class="dn">{{ d.strftime('%a') }}</span><span class="dd">{{ d.day }}</span></div>
+      <div class="wtodos">
+        <h4>To-do</h4>
+        <div id="todos-{{ ds }}" class="tlist" data-date="{{ ds }}">
+          {% for t in todos_by_date.get(ds, []) %}
+          <div class="td {{ 'done' if t.done }} {{ t.priority }} {{ 'has-notes' if t.notes }}" id="td-{{ t.id }}" data-id="{{ t.id }}" data-notes="{{ t.notes or '' }}">
+            <span class="grip" title="Drag to reorder or move to another day">⋮⋮</span>
+            <input type="checkbox" {{ 'checked' if t.done }} onchange="calToggle({{ t.id }})">
+            <button type="button" class="cat {{ t.category or 'work' }}" onclick="todoCat({{ t.id }}, this)" title="{{ 'Personal' if t.category == 'personal' else 'Work' }} · click to switch"></button>
+            <span class="tt" onclick="todoNotes({{ t.id }}, this.closest('.td'))" title="Click for notes (go into the weekly update)">{{ t.title }}{% if t.carried_from and not t.done %} <em class="carry" title="Carried over since {{ t.carried_from }}">↻</em>{% endif %}</span>
+            <button type="button" onclick="calDel({{ t.id }})" title="Delete">✕</button>
+          </div>
+          {% endfor %}
+        </div>
+        <input class="tadd" placeholder="+ Add to-do" data-date="{{ ds }}" onkeydown="calAdd(event, this)">
+      </div>
+      <div class="wbody">
+        {% for ev in events_by_date.get(ds, []) %}<span class="ev" title="{{ ev.title }}">{% if ev.time %}<b>{{ ev.time }}</b>{% endif %}{{ ev.title }}</span>{% endfor %}
+        {% for t in tasks_by_date.get(ds, []) %}<a class="ptask bl-{{ t.color }}" href="/calendar?view=plan&d={{ ds }}" title="{{ t.title }}">{{ t.title }}</a>{% endfor %}
+        {% for de in deadlines_by_date.get(ds, []) %}<a class="due" href="/entries?selected={{ de.id }}" title="{{ de.title }}">Due {{ de.title }}</a>{% endfor %}
+        {% for e in entries_by_date.get(ds, []) %}<a class="pill {{ e.type }}" href="/entries?selected={{ e.id }}" title="{{ e.title }}">{{ e.title }}</a>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+{% elif view == 'month' %}
+  <div class="mhead">{% for n in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<div>{{ n }}</div>{% endfor %}</div>
+  <div class="month">
+    {% for week in weeks %}{% for d in week %}
+    {% set ds = d.isoformat() %}
+    {% set tds = todos_by_date.get(ds, []) %}
+    <a class="mcell {{ 'today' if d == today }} {{ 'other' if d.month != anchor.month }}" href="/calendar?view=week&d={{ ds }}">
+      <div class="num"><span>{{ d.day }}</span>{% if tds %}<span class="tc">{{ tds|selectattr('done')|list|length }}/{{ tds|length }} ✓</span>{% endif %}</div>
+      {% for ev in events_by_date.get(ds, [])[:2] %}<span class="ev">{% if ev.time %}<b>{{ ev.time }}</b>{% endif %}{{ ev.title }}</span>{% endfor %}
+      {% for t in tasks_by_date.get(ds, [])[:2] %}<span class="ptask bl-{{ t.color }}">{{ t.title }}</span>{% endfor %}
+      {% for de in deadlines_by_date.get(ds, []) %}<span class="due">Due {{ de.title }}</span>{% endfor %}
+      {% set es = entries_by_date.get(ds, []) %}
+      {% for e in es[:3] %}<span class="pill {{ e.type }}">{{ e.title }}</span>{% endfor %}
+      {% if es|length > 3 %}<span class="tc">+{{ es|length - 3 }} more</span>{% endif %}
+    </a>
+    {% endfor %}{% endfor %}
+  </div>
+
+{% else %}
+  <form class="padd" onsubmit="return planAdd(event, this)">
+    <input name="title" placeholder="New task, e.g. Run baseline experiments" required autocomplete="off">
+    <input name="sprint" placeholder="Sprint" list="sprint-list" autocomplete="off">
+    <input name="start_date" type="date" value="{{ today.isoformat() if start <= today <= end else start.isoformat() }}" required title="Start">
+    <input name="end_date" type="date" title="End (defaults to one week)">
+    <select name="color" title="Colour">{% for c in colors %}<option value="{{ c }}">{{ c.replace('grey2','grey') }}</option>{% endfor %}</select>
+    <button type="submit">Add</button>
+  </form>
+  <datalist id="sprint-list">{% for s in sprints %}<option value="{{ s }}">{% endfor %}</datalist>
+
+  <div class="gantt" id="gantt">
+    <div class="grow ghead">
+      <div class="gname">Task <span style="flex:1"></span>%</div>
+      {% for d in days %}
+      <div class="gcell {{ 'mon' if d.weekday() == 0 }} {{ 'we' if d.weekday() >= 5 }} {{ 'td0' if d == today }}" style="grid-column: {{ loop.index + 1 }}">{% if d.weekday() == 0 %}{{ d.strftime('%b %-d') }}{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% set ns = namespace(sprint=None) %}
+    {% for t in tasks %}
+      {% if t.sprint != ns.sprint %}
+        {% set ns.sprint = t.sprint %}
+        <div class="grow gsprint" data-sprint="{{ t.sprint }}"><div class="gname">{{ t.sprint or 'No sprint' }}</div><div class="gfill"></div></div>
+      {% endif %}
+      <div class="grow gtask" data-id="{{ t.id }}" data-s="{{ t.start_date }}" data-e="{{ t.end_date }}">
+        <div class="gname">
+          <button type="button" class="sw c-{{ t.color }}" title="Change colour" onclick="planColor({{ t.id }}, '{{ t.color }}')"></button>
+          <span class="grip" title="Drag to reorder or move to another sprint">⋮⋮</span>
+          <span class="t" contenteditable="true" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onblur="planSave({{ t.id }}, {title: this.textContent})" title="{{ t.title }} · {{ t.start_date[5:] }} → {{ t.end_date[5:] }} ({{ t.days }}d)">{{ t.title }}</span>
+          <input class="pct" type="number" min="0" max="100" step="10" value="{{ t.progress }}" onchange="planSave({{ t.id }}, {progress: this.value})" title="Progress %">
+          <button type="button" class="x" onclick="planDel({{ t.id }})" title="Delete">✕</button>
+        </div>
+        {% for d in days %}<div class="gcell {{ 'mon' if d.weekday() == 0 }} {{ 'we' if d.weekday() >= 5 }} {{ 'td0' if d == today }}" style="grid-column: {{ loop.index + 1 }}; grid-row: 1"></div>{% endfor %}
+        <div class="bar c-{{ t.color }} {{ 'cut-l' if t.cut_l }} {{ 'cut-r' if t.cut_r }}" style="grid-column: {{ t.c0 + 1 }} / {{ t.c1 + 1 }}" data-id="{{ t.id }}">
+          <div class="prog" style="width: {{ t.progress }}%"></div>
+          <span class="lbl">{{ t.title }}</span>
+          <div class="h l"></div><div class="h r"></div>
+        </div>
+      </div>
+    {% else %}
+      <div class="gempty">No tasks in these 8 weeks. Add one above. Drag bars to move them, drag their edges to resize.</div>
+    {% endfor %}
+  </div>
+  <p class="small dimtext" style="margin-top:8px">Drag a bar to move it, drag its edges to change dates. Click a name to rename it. Tasks also show in week view and in Apple Calendar (once subscribed).</p>
+{% endif %}
+</div>
+
+<script>
+function calAdd(e, el) {
+  if (e.key !== 'Enter' || !el.value.trim()) return;
+  var title = el.value.trim(), d = el.dataset.date, fd = new FormData();
+  fd.append('title', title); fd.append('due_date', d); fd.append('priority', 'medium');
+  el.value = '';
+  fetch('/todos', { method:'POST', body: fd, headers: {'Accept':'application/json'} }).then(function(r){ return r.json(); }).then(function(res){
+    var row = document.createElement('div');
+    row.className = 'td medium'; row.id = 'td-' + res.id; row.dataset.id = res.id;
+    row.innerHTML = '<span class="grip" title="Drag to reorder or move to another day">⋮⋮</span><button type="button" class="cat ' + (res.category || 'work') + '" onclick="todoCat(' + res.id + ', this)" title="Click to switch work/personal"></button><input type="checkbox" onchange="calToggle(' + res.id + ')"><span></span><button type="button" onclick="calDel(' + res.id + ')" title="Delete">✕</button>';
+    row.querySelector('span:not(.grip)').textContent = res.title || title;
+    document.getElementById('todos-' + d).appendChild(row);
+  });
+}
+function calToggle(id) {
+  fetch('/todos/' + id + '/toggle', {method:'POST'}).then(function(r){ return r.json(); }).then(function(res){
+    var row = document.getElementById('td-' + id); if (row) row.classList.toggle('done', !!res.done);
+  });
+}
+(function(){
+  function ids(list) { return Array.prototype.map.call(list.querySelectorAll('.td[data-id]'), function(r){ return r.dataset.id; }); }
+  makeSortable(document.querySelector('.week'), { item: '.td', handle: '.grip', list: '.tlist', onEnd: function(el, from, to){
+    postJSON('/todos/reorder', { ids: ids(to), due_date: to.dataset.date });
+    if (from !== to) postJSON('/todos/reorder', { ids: ids(from) });
+  }});
+  makeSortable(document.getElementById('gantt'), { item: '.gtask', handle: '.grip', anchor: '.gsprint', onEnd: function(){
+    var rows = [], sprint = '';
+    document.querySelectorAll('#gantt > .gsprint, #gantt > .gtask').forEach(function(r){
+      if (r.classList.contains('gsprint')) sprint = r.dataset.sprint || '';
+      else rows.push({ id: r.dataset.id, sprint: sprint });
+    });
+    postJSON('/plan/tasks/reorder', { rows: rows }).then(function(){ Nav.reload(); });
+  }});
+})();
+function calDel(id) {
+  fetch('/todos/' + id + '/delete', {method:'POST'}).then(function(){ var r = document.getElementById('td-' + id); if (r) r.remove(); });
+}
+
+/* ── Plan / Gantt ── */
+var PLAN_START = '{{ start.isoformat() }}', PLAN_COLORS = {{ colors|tojson }};
+function _addDays(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+function planAdd(e, f) {
+  e.preventDefault();
+  var data = Object.fromEntries(new FormData(f));
+  if (!data.end_date) data.end_date = _addDays(data.start_date, 6);
+  fetch('/plan/tasks', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) })
+    .then(function(r){ return r.json(); }).then(function(res){ if (res.ok) Nav.reload(); else alert(res.error); });
+  return false;
+}
+function planSave(id, patch, reload) {
+  return fetch('/plan/tasks/' + id, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(patch) })
+    .then(function(r){ return r.json(); }).then(function(res){ if (reload) Nav.reload(); return res; });
+}
+function planDel(id) { fetch('/plan/tasks/' + id + '/delete', {method:'POST'}).then(function(){ Nav.reload(); }); }
+function planColor(id, cur) { planSave(id, { color: PLAN_COLORS[(PLAN_COLORS.indexOf(cur) + 1) % PLAN_COLORS.length] }, true); }
+
+(function(){
+  var g = document.getElementById('gantt');
+  if (!g) return;
+  var head = g.querySelector('.ghead'), cells = head.querySelectorAll('.gcell');
+  // today marker
+  var todayCell = head.querySelector('.td0');
+  if (todayCell) {
+    var m = document.createElement('div'); m.className = 'gtoday';
+    m.style.left = (todayCell.offsetLeft + todayCell.offsetWidth / 2) + 'px';
+    g.style.position = 'relative'; g.appendChild(m);
+  }
+  var drag = null;
+  g.addEventListener('pointerdown', function(e){
+    var bar = e.target.closest('.bar'); if (!bar) return;
+    var row = bar.closest('.gtask');
+    var mode = e.target.classList.contains('l') ? 'l' : e.target.classList.contains('r') ? 'r' : 'm';
+    var col = getComputedStyle(bar).gridColumn.split('/').map(function(x){ return parseInt(x); });
+    drag = { bar: bar, row: row, mode: mode, x0: e.clientX, w: cells[0].getBoundingClientRect().width, c0: col[0], c1: col[1], d: 0,
+             s: row.dataset.s, e: row.dataset.e, id: bar.dataset.id };
+    bar.setPointerCapture(e.pointerId); bar.classList.add('dragging');
+    e.preventDefault();
+  });
+  g.addEventListener('pointermove', function(e){
+    if (!drag) return;
+    var d = Math.round((e.clientX - drag.x0) / drag.w);
+    if (d === drag.d) return;
+    drag.d = d;
+    var a = drag.c0, b = drag.c1, max = cells.length + 2;
+    if (drag.mode === 'm') { a += d; b += d; }
+    else if (drag.mode === 'l') { a = Math.min(a + d, b - 1); }
+    else { b = Math.max(b + d, a + 1); }
+    drag.bar.style.gridColumn = Math.max(2, a) + ' / ' + Math.min(max, Math.max(3, b));
+  });
+  function end() {
+    if (!drag) return;
+    var dr = drag; drag = null;
+    dr.bar.classList.remove('dragging');
+    if (!dr.d) return;
+    var patch = {};
+    if (dr.mode !== 'r') patch.start_date = _addDays(dr.s, dr.d);
+    if (dr.mode !== 'l') patch.end_date = _addDays(dr.e, dr.d);
+    if (dr.mode === 'l' && patch.start_date > dr.e) patch.start_date = dr.e;
+    if (dr.mode === 'r' && patch.end_date < dr.s) patch.end_date = dr.s;
+    planSave(dr.id, patch, true);
+  }
+  g.addEventListener('pointerup', end);
+  g.addEventListener('pointercancel', end);
+})();
+</script>
+{% endblock %}
